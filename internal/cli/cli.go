@@ -18,6 +18,9 @@ import (
 // Version is the FGO tool version.
 const Version = "0.1.0-dev"
 
+// BuildTimestamp is injected through -ldflags -X and shown as auxiliary version information.
+var BuildTimestamp = ""
+
 // App carries process-wide dependencies.
 type App struct {
 	Stdout io.Writer
@@ -40,15 +43,19 @@ Usage:
   fgo [global flags] <command> [arguments]
 
 Commands:
-  init [dir] [--module path]   create go.mod, main.fgo and .gitignore
+  init [dir] [--module path] [--template name]
+                               create a project from a built-in template
+  init --list-templates        list built-in project templates
   build [go build args]        generate .gengo and build
-  run [package] [-- args]      generate .gengo, build and run
+  run [package|task] [-- args] generate .gengo, build and run a package, or run a fgo.json task
+  run --list                   list fgo.json tasks
   test [go test args]          generate .gengo and run tests
   transpile                    generate .gengo without building
-  task [name]                  list or run a native fgo.json task
   <task>                       shorthand for a non-built-in fgo.json task
   explain <Qualifier.Member>   look up an itsmygo rule
   clean                        remove the .gengo shadow directory
+  install [--dir dir] [--no-path] install fgo into ~/.fgo and add it to PATH
+  uninstall [--dir dir] [--no-path] remove fgo and clean its PATH entry
   version                      print version information
 
 Global flags:
@@ -102,12 +109,14 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return app.commandTest(ctx, options, commandArgs)
 	case "transpile":
 		return app.commandTranspile(options, commandArgs)
-	case "task":
-		return app.commandTask(ctx, options, commandArgs)
 	case "explain":
 		return app.commandExplain(options, commandArgs)
 	case "clean":
 		return app.commandClean(options, commandArgs)
+	case "install":
+		return app.commandInstall(commandArgs)
+	case "uninstall":
+		return app.commandUninstall(commandArgs)
 	case "version":
 		return app.commandVersion(options)
 	default:

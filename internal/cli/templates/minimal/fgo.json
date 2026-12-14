@@ -1,0 +1,7 @@
+{
+  "scripts": {
+    "dev": ["run", "."],
+    "build": ["build", "-o", "./app", "."],
+    "test": ["test", "./..."]
+  }
+}

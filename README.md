@@ -19,15 +19,41 @@ fgo 工具链当前不实现 linter、LSP、formatter 和编辑器插件；文�
 从本仓库构建：
 
 ```bash
-go build -o fgo ./cmd/fgo
+go build -ldflags "-X 'github.com/fr1g/fgo/internal/cli.BuildTimestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)'" -o fgo ./cmd/fgo
 ./fgo version
 ```
+
+`version` 输出会把编译时间戳作为辅助信息放在括号中，例如 `fgo 0.1.0-dev (build 2026-12-14T20:35:00Z, ...)`。没有通过 `-ldflags` 注入时，会回退使用可执行文件的修改时间（通常即构建时间）。
 
 也可以安装到 `GOBIN`：
 
 ```bash
 go install ./cmd/fgo
 ```
+
+推荐直接安装并自动配置 PATH：
+
+```bash
+go run ./cmd/fgo install
+```
+
+`fgo install` 会把当前可执行文件保存到用户目录下的 `~/.fgo/fgo`（Windows 为 `%USERPROFILE%\.fgo\fgo.exe`），不再写入 `GOBIN` / `GOPATH/bin`；安装前若目标已存在，会读取旧二进制的版本号，输出旧版本、新版本以及 `upgrade` / `downgrade` / `same version` 对比后再覆盖。如果 `~/.fgo` 不在 PATH 中，会向 zsh/bash/fish/sh 的用户配置文件写入带标记的 PATH 片段（Windows 更新用户级 PATH），新开终端后即可在任意 FGO 项目直接运行 `fgo run`。支持 `--dir <dir>` 指定安装目录，或 `--no-path` 只安装不修改 PATH。
+
+已发布的模块可以从任意目录引导：
+
+```bash
+go run github.com/fr1g/fgo/cmd/fgo@latest install
+```
+
+`go install` 本身不会修改 PATH；通过其他方式拿到 fgo 二进制后，直接执行 `fgo install` 即可安装到 `~/.fgo` 并完成 PATH 配置。
+
+卸载已安装的 fgo：
+
+```bash
+fgo uninstall
+```
+
+`fgo uninstall` 会删除 `~/.fgo/fgo`，仅在 `~/.fgo` 为空时删除该目录，并从 shell 配置（Windows 为用户级 PATH）中移除带标记的 PATH 片段；手工写入的 PATH 行不会被改动。支持 `--dir <dir>` 指定目录，或 `--no-path` 跳过 PATH 清理。
 
 ## 快速开始
 
@@ -59,6 +85,15 @@ hello/
 └── main.fgo
 ```
 
+`fgo init` 默认使用 `minimal` 模板，也支持内置项目模板：
+
+```bash
+fgo init --list-templates
+fgo init hello --template library --module example.com/hello
+```
+
+`library` 模板生成可复用的 FGO 包和测试文件，`fgo.json` 提供 `build` 与 `test` 任务，可用 `fgo run test` 运行测试。
+
 `main.fgo` 默认内容：
 
 ```go
@@ -72,7 +107,7 @@ function main() {
 }
 ```
 
-运行 `fgo run .`、`fgo task dev` 或简写 `fgo dev` 输出：
+运行 `fgo run .`、`fgo run dev` 或简写 `fgo dev` 输出：
 
 ```text
 Hello, FGO!
@@ -135,18 +170,34 @@ if numberErr != nil {
 }
 ```
 
+如果函数只返回 `error`，没有额外的普通返回值，可以省略 `let`：
+
+```fgo
+catch useFunction() as err {
+    panic(err)
+}
+```
+
+会转译为：
+
+```go
+if err := useFunction(); err != nil {
+    panic(err)
+}
+```
+
 规则：
 
-- `catch` 必须紧跟在只声明一个变量的 `let` 之后；中间不能有其他语句。
-- `catch` 后的绑定名必须与前面的 `let` 变量名一致。
+- `catch` 有两种形式：
+  - `let value = f()` 后紧跟 `catch value as err { ... }`：要求 `catch` 紧跟在只声明一个变量的 `let` 之后，绑定名与 `let` 变量名一致，表达式假定返回 `(value, error)`。
+  - `catch <表达式> as <错误名> { ... }`：用于只返回 `error` 的方法或函数调用，不需要前面的 `let`，生成 `if <错误名> := <表达式>; <错误名> != nil { ... }`；错误变量只在该 catch 块内可见。
 - catch 头必须在同一行，`{` 不能换行。
-- 错误变量不能是 `_`，也不能与绑定变量同名。
-- 它假定该表达式返回 `(value, error)`；否则由 Go 编译器报错。
-- 错误变量与 let 变量一样在当前作用域可见，catch 之后仍可使用。
-- catch 块只在错误非 nil 时执行；若它正常结束，执行继续，value 可能是零值。
+- 错误变量不能是 `_`，也不能与绑定变量同名；表达式形式还必须提供非空表达式。
+- 错误变量与 let 变量在绑定形式中一样在当前作用域可见，catch 之后仍可使用；表达式形式的错误变量作用域限于 catch 块。
+- catch 块只在错误非 nil 时执行；若它正常结束，执行继续，绑定形式的 value 可能是零值。
 - 不支持 `if`/`for`/`switch` 初始化语句中的 `let` 接 catch。
 
-`catch` 是上下文关键字；只有在 `catch <name> as <error> {` 形式中才被识别，普通变量名 `catch` 仍可用。
+`catch` 是上下文关键字；只有在 catch 头部形式中才被识别，普通变量名 `catch` 仍可用。
 
 ### 返回值声明：`returns`、`throws`、`void`
 
@@ -179,6 +230,7 @@ func notify() void {
 - 函数体仍使用 Go 的 `return` 语句，包括隐藏的 error，例如 `return value, err`。
 - `throws err` 会把 error 命名为 Go 命名结果，例如 `returns (value int) throws parseErr` 生成 `(value int, parseErr error)`。命名 error 不会自动透传内部调用的 error，仍需要显式赋值或返回。
 - 未命名 error 默认没有变量，也不会自动传播；`error` 是类型名，不是默认变量名。
+- 普通返回值未命名而 `throws` 命名了 error 时，普通返回值会按顺序占用 `___anonymous_return_value_1`、`___anonymous_return_value_2` 等命名结果，而不是生成 `_` 空白名。
 - `void`、`throws`、`returns` 在返回值位置是上下文关键字；如果要用作类型名，写成 `(void)`、`(throws)`、`(returns)`。
 - 接口方法签名里的 `returns` 暂不支持。
 
@@ -190,7 +242,7 @@ func f() returns int throws { ... }    // -> func f() (int, error)
 func f() throws { ... }                // -> func f() error
 func f() void throws { ... }           // -> func f() error
 func f() returns (int, string) { ... }    // -> func f() (int, string)
-func f() returns (int) throws ex { ... } // -> func f() (_ int, ex error)
+func f() returns (int) throws ex { ... } // -> func f() (___anonymous_return_value_1 int, ex error)
 func f() void { ... }                     // -> func f()
 ```
 
@@ -232,15 +284,18 @@ strconv.Atoi("42")
 ## 命令
 
 ```text
-fgo init [dir] [--module path]   初始化项目
-fgo build [args]                 生成 .gengo 并构建
-fgo run [包] [-- 程序参数]       生成 .gengo，构建并运行；程序 cwd 保持为调用目录
-fgo test [args]                  生成 .gengo 并测试
-fgo transpile                    只生成 .gengo
-fgo task [name]                  列出或执行 fgo.json 中的原生任务
-fgo explain <Qualifier.Member>   查询对照表规则
-fgo clean                        删除带标记的 .gengo
-fgo version                      版本信息
+fgo init [dir] [--module path] [--template name]   初始化项目
+fgo init --list-templates                         列出内置项目模板
+fgo build [args]                                  生成 .gengo 并构建
+fgo run [包|任务] [-- 程序参数]                   生成 .gengo 并运行程序，或执行 fgo.json 任务
+fgo run --list                                    列出 fgo.json 任务
+fgo test [args]                                   生成 .gengo 并测试
+fgo transpile                                     只生成 .gengo
+fgo explain <Qualifier.Member>                    查询对照表规则
+fgo clean                                         删除带标记的 .gengo
+fgo install [--dir dir] [--no-path]               安装 fgo 到 ~/.fgo 并配置 PATH
+fgo uninstall [--dir dir] [--no-path]             卸载 fgo 并清理 PATH
+fgo version                                       版本信息（含编译时间戳）
 ```
 
 全局参数：
@@ -258,13 +313,13 @@ fgo version                      版本信息
 GOFLAGS=-race fgo run .
 ```
 
-`fgo build -o path` 中的 `path` 会相对调用者目录解析。未指定 `-o` 时，`go build` 的默认产物落在 `.gengo` 中调用目录的镜像目录；日常产出二进制建议用 `fgo task build` 或显式 `-o`。
+`fgo build -o path` 中的 `path` 会相对调用者目录解析。未指定 `-o` 时，`go build` 的默认产物落在 `.gengo` 中调用目录的镜像目录；日常产出二进制建议用 `fgo run build` 或显式 `-o`。
 
 构建摘要与 warning 输出到 stderr；`fgo -v run` 会在 stdout 额外打印 `prepared ...` 信息。
 
 ## 原生任务脚本（不依赖 npm）
 
-`fgo.json` 可以定义任务；`fgo task` 会从当前目录向上查找，通常放在项目根：
+`fgo.json` 可以定义任务；`fgo run <任务名>` 会从当前目录向上查找 `fgo.json`，通常放在项目根：
 
 ```json
 {
@@ -278,17 +333,17 @@ GOFLAGS=-race fgo run .
 ```
 
 ```bash
-fgo task          # 列出任务
-fgo task dev      # 显式执行 dev
+fgo run --list    # 列出任务
+fgo run dev       # 执行 dev 任务
 fgo dev           # 无额外参数且未与内置命令重名时可以直接执行
-fgo task build    # 执行 build
+fgo run build     # 执行 build 任务
 ```
 
-内置命令优先。例如 `build` 和 `test` 已存在，`fgo build` / `fgo test` 永远走内置命令；要执行同名的自定义任务，用 `fgo task build` / `fgo task test`。
+内置命令优先。例如 `build` 和 `test` 已存在，`fgo build` / `fgo test` 永远走内置命令；JSON 中与内置命令同名的顶层简写会被忽略（冲突只认内置）。要显式执行同名任务，使用 `fgo run build` / `fgo run test`。`fgo run` 不带参数时仍运行当前包 `.`，任务执行不接受额外参数。
 
 - 数组任务直接作为 FGO 子命令参数执行，不需要 `fgo` 在 `PATH` 中；但会切换到 `fgo.json` 目录，因此该目录或祖先目录需要有 `go.mod`。
 - 字符串任务通过平台 shell 执行，适合外部命令。
-- 任务以 `fgo.json` 所在目录为工作目录；`fgo task` 只接受一个任务名，不能从命令行追加参数。
+- 任务以 `fgo.json` 所在目录为工作目录；`fgo run <任务名>` 只接受一个任务名，不能从命令行追加参数。
 - `fgo init` 会自动生成 `dev`、`build`、`test` 任务，并忽略 `.gengo/` 与 `/app`。
 - 当前 `dev` 只是一次性运行，不做 watch，也不做 HMR。
 
@@ -297,13 +352,13 @@ fgo task build    # 执行 build
 ```json
 {
   "scripts": {
-    "fgo:dev": "fgo task dev",
-    "fgo:build": "fgo task build"
+    "fgo:dev": "fgo run dev",
+    "fgo:build": "fgo run build"
   }
 }
 ```
 
-详见 [docs/spec/tasks.md](docs/spec/tasks.md)。如果想在项目里直接运行 `fgo`，可参考其中的“在项目里运行 fgo”：全局 `go install`，或使用 Go 1.24+ 的 `go tool` + `tool` 指令。
+详见 [docs/spec/tasks.md](docs/spec/tasks.md)。如果想在项目里直接运行 `fgo`，可参考其中的“在项目里运行 fgo”：全局 `fgo install` / `go install`，或使用 Go 1.24+ 的 `go tool` + `tool` 指令。
 
 ## 类型语法
 

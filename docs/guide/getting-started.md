@@ -2,7 +2,52 @@
 
 ## 安装
 
-### 全局安装
+### 一键安装并配置 PATH（推荐）
+
+在 FGO 仓库中执行：
+
+```bash
+go run ./cmd/fgo install
+```
+
+`fgo install` 会把当前可执行文件保存到 `~/.fgo/fgo`（Windows 为 `%USERPROFILE%\.fgo\fgo.exe`），不会写入 `GOBIN` / `GOPATH/bin`；安装前若目标已存在，会读取旧二进制版本并输出旧版本、新版本以及 `upgrade` / `downgrade` / `same version` 对比。随后检测 `~/.fgo` 是否在 PATH 中，不在 PATH 时会自动写入 shell 配置：
+
+- zsh：`~/.zshrc`
+- fish：`~/.config/fish/config.fish`
+- bash：存在 `~/.bashrc` 时写入它，否则写入 `~/.bash_profile`，都不存在时写入 `~/.profile`
+- sh / 空 `SHELL`：`~/.profile`
+- Windows：更新用户级 PATH
+
+写入内容带固定标记且幂等，重复执行不会产生重复行。安装完成后新开终端，或按提示 `source` 对应配置文件。
+
+也可以从已发布模块或已有二进制引导：
+
+```bash
+go run github.com/fr1g/fgo/cmd/fgo@latest install
+# 任意已有 fgo 二进制
+fgo install
+```
+
+选项：
+
+```bash
+fgo install --dir /path/to/bin   # 指定安装目录（不在 PATH 时同样自动配置）
+fgo install --no-path            # 只安装，不修改任何 shell 配置，打印手工配置命令
+```
+
+`go install` 本身不会修改 PATH；使用下面的手动方式时，需要自行配置 PATH，或在安装后运行该二进制一次 `fgo install`（会安装到 `~/.fgo`）。
+
+### 卸载
+
+```bash
+fgo uninstall
+fgo uninstall --dir /path/to/bin
+fgo uninstall --no-path
+```
+
+`fgo uninstall` 会删除 `~/.fgo/fgo`（`--dir` 可指定其他目录），仅在安装目录为空时删除该目录，并从 `~/.zshrc`、`~/.bashrc`、`~/.bash_profile`、`~/.profile`、fish 配置或 Windows 用户级 PATH 中移除由 fgo 写入的带标记 PATH 片段。手工写入的 PATH 行不会自动删除；`--no-path` 可跳过 PATH 清理。
+
+### 全局安装（手动配置 PATH）
 
 从 FGO 仓库构建：
 
@@ -46,6 +91,16 @@ fgo init hello
 cd hello
 fgo run .
 ```
+
+`fgo init` 默认使用 `minimal` 模板。查看与选择内置模板：
+
+```bash
+fgo init --list-templates
+fgo init hello --template library --module example.com/hello
+```
+
+- `minimal`：默认模板，生成 `main.fgo`、`go.mod`、`fgo.json` 和 `.gitignore`。
+- `library`：生成可复用 FGO 包（`lib.fgo`）、测试（`lib_test.fgo`）和只包含 `build`、`test` 任务的 `fgo.json`，使用 `fgo run test` 运行测试。
 
 `fgo init` 创建：
 
@@ -148,16 +203,16 @@ go tool fgo run .
 
 ## 任务脚本
 
-以下命令假定 `fgo` 已全局安装；使用 `go tool` 时请把 `fgo` 换成 `go tool fgo`。`fgo task` 会从当前目录向上查找 `fgo.json`，并以它所在目录为工作目录：
+以下命令假定 `fgo` 已全局安装；使用 `go tool` 时请把 `fgo` 换成 `go tool fgo`。`fgo run <任务名>` 会从当前目录向上查找 `fgo.json`，并以它所在目录为工作目录：
 
 ```bash
-fgo task          # 列出任务
-fgo task dev      # 运行 dev
-fgo task build    # 运行 build，默认生成 ./app
-fgo task test     # 运行 test
+fgo run --list    # 列出任务
+fgo run dev       # 运行 dev
+fgo run build     # 运行 build，默认生成 ./app
+fgo run test      # 运行 test
 ```
 
-`fgo dev` 是简写，但只在没有额外参数时生效：
+`fgo run` 不带参数时仍运行当前包 `.`；当唯一参数匹配 `fgo.json` 中的任务名时，`fgo run <任务名>` 执行该任务。`fgo dev` 是顶层简写，但只在没有额外参数且不与内置命令重名时生效：
 
 ```bash
 fgo dev
@@ -168,9 +223,9 @@ fgo dev
 ```bash
 fgo build -o ./app .   # 内置 build，产物写到调用目录的 ./app
 fgo test ./...         # 内置 test，直接调用 go test
-fgo task build         # 执行 fgo.json 里的 build 任务
+fgo run build          # 执行 fgo.json 里的 build 任务
 ```
 
-内置 `fgo build` 不带 `-o` 时，产物会落在 `.gengo` 中调用目录的镜像目录里；日常构建二进制建议用 `fgo task build` 或显式 `-o`。
+内置 `fgo build` 不带 `-o` 时，产物会落在 `.gengo` 中调用目录的镜像目录里；日常构建二进制建议用 `fgo run build` 或显式 `-o`。
 
 当前不提供 watch/HMR；`dev` 和 `test` 都是一次性执行。任务格式、环境变量和退出码见 [任务脚本规范](/spec/tasks)。

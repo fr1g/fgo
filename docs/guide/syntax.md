@@ -42,13 +42,28 @@ if err != nil {
 }
 ```
 
+函数只返回 `error` 时，可以直接对调用写 `catch`，不需要 `let`：
+
+```fgo
+catch useFunction() as err {
+    panic(err)
+}
+```
+
+生成：
+
+```go
+if err := useFunction(); err != nil {
+    panic(err)
+}
+```
+
 限制：
 
-- 只支持紧随单变量 `let`。
+- 绑定形式 `catch value as err { ... }` 只支持紧随单变量 `let`，绑定名必须与 `let` 变量一致，假定右侧返回 `(value, error)`。
+- 表达式形式 `catch <表达式> as <错误名> { ... }` 用于只返回 `error` 的方法/函数调用，生成 `if <错误名> := <表达式>; <错误名> != nil { ... }`；错误变量作用域限于 catch 块，表达式不能为空。
 - 头必须一行。
-- 绑定名必须与 `let` 变量一致。
 - 错误变量不能是 `_`，也不能与绑定变量同名。
-- 假定右侧返回 `(value, error)`。
 
 ## returns / throws
 
@@ -66,7 +81,7 @@ function parse(text: string) returns (value: int) throws err {
 - `throws` 追加 error 结果。
 - `throws err` 命名 error。
 - `void` 表示无结果。
-- 普通返回值未命名而 error 命名时，生成 `_` 空白名。
+- 普通返回值未命名而 error 命名时，按顺序生成 `___anonymous_return_value_1`、`___anonymous_return_value_2` 等命名结果，例如 `returns (string) throws ex` 生成 `(___anonymous_return_value_1 string, ex error)`。
 ::: warning
 `throws` / `throwable` 只改变签名，不会自动捕获或传播内部调用错误。
 :::

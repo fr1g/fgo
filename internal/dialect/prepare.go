@@ -288,6 +288,60 @@ type catchPlaceholder struct {
 	Line      int
 }
 
+// catchExpressionHeader describes catch <expression> as <error> { ... }.
+type catchExpressionHeader struct {
+	ExprStart  int
+	ExprEnd    int
+	ErrorIndex int
+	BraceIndex int
+}
+
+/// Agent:::parseCatchExpressionHeader parse catch <expression> as <error> {
+func parseCatchExpressionHeader(tokens []tokenInfo, positions tokenPositions, catchIndex int) (catchExpressionHeader, bool, error) {
+	header := catchExpressionHeader{}
+	depth := 0
+	for index := catchIndex + 1; index < len(tokens); index++ {
+		current := tokens[index]
+		if current.tok == token.EOF {
+			break
+		}
+		if depth == 0 && current.tok == token.IDENT && current.lit == "as" {
+			if index+1 < len(tokens) && tokens[index+1].tok == token.IDENT {
+				errorIndex := index + 1
+				braceIndex := errorIndex + 1
+				if braceIndex < len(tokens) && tokens[braceIndex].tok == token.LBRACE {
+					if index-1 < catchIndex+1 {
+						return header, false, positions.errorAt(tokens[catchIndex].pos, "catch expression is required before as")
+					}
+					startLine := positions.fset.Position(tokens[catchIndex].pos).Line
+					braceLine := positions.fset.Position(tokens[braceIndex].pos).Line
+					if startLine != braceLine {
+						return header, false, positions.errorAt(tokens[catchIndex].pos, "catch header must be on one line")
+					}
+					header.ExprStart = catchIndex + 1
+					header.ExprEnd = index - 1
+					header.ErrorIndex = errorIndex
+					header.BraceIndex = braceIndex
+					return header, true, nil
+				}
+				if braceIndex < len(tokens) && tokens[braceIndex].tok == token.SEMICOLON &&
+					braceIndex+1 < len(tokens) && tokens[braceIndex+1].tok == token.LBRACE {
+					return header, false, positions.errorAt(tokens[catchIndex].pos, "catch header must be on one line")
+				}
+			}
+		}
+		switch current.tok {
+		case token.LPAREN, token.LBRACK, token.LBRACE:
+			depth++
+		case token.RPAREN, token.RBRACK, token.RBRACE:
+			if depth > 0 {
+				depth--
+			}
+		}
+	}
+	return header, false, nil
+}
+
 /// Agent:::rewriteLet reject :=, turn let into :=, and mark catch headers
 func rewriteLet(filename string, source []byte) ([]byte, []catchPlaceholder, error) {
 	tokens, positions, err := scanTokens(filename, source)
@@ -349,6 +403,29 @@ func rewriteLet(filename string, source []byte) ([]byte, []catchPlaceholder, err
 					Line:      startLine,
 				})
 				index = braceIndex
+				continue
+			}
+			header, ok, err := parseCatchExpressionHeader(tokens, positions, index)
+			if err != nil {
+				return nil, nil, err
+			}
+			if ok {
+				errorName := tokens[header.ErrorIndex].lit
+				if errorName == "_" {
+					return nil, nil, positions.errorAt(tokens[header.ErrorIndex].pos, "catch error variable must not be blank")
+				}
+				if errorName == "let" || errorName == "catch" {
+					return nil, nil, positions.errorAt(tokens[header.ErrorIndex].pos, "catch error variable must not use an FGO reserved word")
+				}
+				exprStart := positions.offset(tokens[header.ExprStart].pos)
+				last := tokens[header.ExprEnd]
+				exprEnd := positions.offset(last.pos) + tokenWidth(last)
+				exprText := string(source[exprStart:exprEnd])
+				start := positions.offset(tokens[index].pos)
+				end := positions.offset(tokens[header.BraceIndex].pos) + 1
+				replacement := "if " + errorName + " := " + exprText + "; " + errorName + " != nil {"
+				edits = append(edits, Edit{Start: start, End: end, Replace: []byte(replacement)})
+				index = header.BraceIndex
 				continue
 			}
 		}

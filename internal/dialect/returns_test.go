@@ -244,6 +244,8 @@ func j() returns (value: string) throwable {}
 func k() returns (int,) throwable ex {}
 func l() returns (value: int,) throwable err {}
 func m() returns (x int) throwable err {}
+func n() returns (int, string) throws ex {}
+func o() returns int throws ___anonymous_return_value_1 {}
 `)
 	prepared, err := Prepare("main.fgo", source)
 	if err != nil {
@@ -251,9 +253,9 @@ func m() returns (x int) throwable err {}
 	}
 	text := squashSpaces(string(prepared.Source))
 	for _, fragment := range []string{
-		"func a() (_ string, ex error)",
-		"func b() (_ int, ex error)",
-		"func c() (_ int, _ string, ex error)",
+		"func a() (___anonymous_return_value_1 string, ex error)",
+		"func b() (___anonymous_return_value_1 int, ex error)",
+		"func c() (___anonymous_return_value_1 int, ___anonymous_return_value_2 string, ex error)",
 		"func d() (ex error)",
 		"func e() (ex error)",
 		"func f() (ex error)",
@@ -261,9 +263,11 @@ func m() returns (x int) throwable err {}
 		"func h() (ex error)",
 		"func i() (value string, err error)",
 		"func j() (value string, _ error)",
-		"func k() (_ int, ex error)",
+		"func k() (___anonymous_return_value_1 int, ex error)",
 		"func l() (value int, err error)",
 		"func m() (x int, err error)",
+		"func n() (___anonymous_return_value_1 int, ___anonymous_return_value_2 string, ex error)",
+		"func o() (___anonymous_return_value_2 int, ___anonymous_return_value_1 error)",
 	} {
 		if !strings.Contains(text, fragment) {
 			t.Errorf("prepared source does not contain %q\n%s", fragment, text)
@@ -309,7 +313,7 @@ func g() returns () throws {}
 		"func a() error",
 		"func b() (err error)",
 		"func c() error",
-		"func d() (_ int, ex error)",
+		"func d() (___anonymous_return_value_1 int, ex error)",
 		"func e() (int, string, error)",
 		"func f() (fail error)",
 		"func g() (error)",

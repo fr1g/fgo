@@ -23,9 +23,10 @@ import (
 //	void                       -> no result
 //	throwable                  -> error
 //
-// A name after throwable creates a named error result:
+// A name after throwable creates a named error result. Unnamed ordinary
+// results receive generated names ___anonymous_return_value_1, _2, ...:
 //
-//	returns (T) throwable err  -> (_ T, err error)
+//	returns (T) throwable err  -> (___anonymous_return_value_1 T, err error)
 //	throwable err              -> (err error)
 //
 /// Agent:::rewriteReturns translate returns/throwable/void signatures
@@ -189,7 +190,7 @@ func rewriteReturnsClause(filename string, source []byte, tokens []tokenInfo, po
 				*edits = append(*edits, Edit{Start: insert, End: insert, Replace: []byte(text)})
 			} else {
 				if !named && errorName != "" {
-					blankResultEdits(tokens, positions, payload, closeIndex, edits)
+					anonymousResultEdits(tokens, positions, payload, closeIndex, errorName, edits)
 				}
 				text := "error"
 				if named {
@@ -228,7 +229,8 @@ func rewriteReturnsClause(filename string, source []byte, tokens []tokenInfo, po
 			open := positions.offset(tokens[payload].pos)
 			openText := "("
 			if errorName != "" {
-				openText = "(_ "
+				counter := 1
+				openText = "(" + nextAnonymousReturnName(errorName, &counter) + " "
 			}
 			throwableStart := positions.offset(tokens[throwableIndex].pos)
 			closeAt := throwableStart
@@ -353,10 +355,11 @@ func analyzeReturnList(raw string, parenthesized bool) (named bool, empty bool, 
 	return len(names) > 0, false, names, nil
 }
 
-/// Agent:::blankResultEdits prefix unnamed result types with blank names
-func blankResultEdits(tokens []tokenInfo, positions tokenPositions, openIndex, closeIndex int, edits *[]Edit) {
+/// Agent:::anonymousResultEdits name unnamed result types with generated names
+func anonymousResultEdits(tokens []tokenInfo, positions tokenPositions, openIndex, closeIndex int, errorName string, edits *[]Edit) {
 	depth := 0
 	expectStart := true
+	counter := 1
 	for index := openIndex + 1; index < closeIndex; index++ {
 		if depth == 0 {
 			switch tokens[index].tok {
@@ -368,7 +371,8 @@ func blankResultEdits(tokens []tokenInfo, positions tokenPositions, openIndex, c
 			}
 			if expectStart {
 				insert := positions.offset(tokens[index].pos)
-				*edits = append(*edits, Edit{Start: insert, End: insert, Replace: []byte("_ ")})
+				name := nextAnonymousReturnName(errorName, &counter)
+				*edits = append(*edits, Edit{Start: insert, End: insert, Replace: []byte(name + " ")})
 				expectStart = false
 			}
 		}
@@ -379,6 +383,22 @@ func blankResultEdits(tokens []tokenInfo, positions tokenPositions, openIndex, c
 			if depth > 0 {
 				depth--
 			}
+		}
+	}
+}
+
+/// Agent:::anonymousReturnName format one generated unnamed return name
+func anonymousReturnName(index int) string {
+	return fmt.Sprintf("___anonymous_return_value_%d", index)
+}
+
+/// Agent:::nextAnonymousReturnName allocate the next non-conflicting generated name
+func nextAnonymousReturnName(errorName string, counter *int) string {
+	for {
+		name := anonymousReturnName(*counter)
+		*counter = *counter + 1
+		if name != errorName {
+			return name
 		}
 	}
 }

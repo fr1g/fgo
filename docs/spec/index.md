@@ -177,21 +177,36 @@ if numberErr != nil {
 }
 ```
 
+如果函数只返回 `error`，没有额外普通返回值，可以直接对表达式写 `catch`，不需要 `let`：
+
+```fgo
+catch useFunction() as err {
+    panic(err)
+}
+```
+
+生成：
+
+```go
+if err := useFunction(); err != nil {
+    panic(err)
+}
+```
+
 语义：
 
-- `catch` 绑定的是前一个 `let` 声明的值变量；错误变量由 catch 引入。
+- 绑定形式 `let value = f(); catch value as err { ... }` 中，`catch` 绑定前一个 `let` 声明的值变量；错误变量由 catch 引入，与值变量在同一个作用域中声明，catch 之后仍可见。
+- 表达式形式 `catch <表达式> as <错误名> { ... }` 中，不绑定普通返回值；生成 `if <错误名> := <表达式>; <错误名> != nil { ... }`。错误变量仅在该 catch 块内可见，catch 之后不可见。
 - 只有错误非 nil 时执行 catch 块。
-- 错误变量与值变量在同一个作用域中声明，catch 之后仍可见。
-- 若 catch 块正常结束，执行继续；值变量可能是零值或不完整值，使用前需自行判断。
+- 若 catch 块正常结束，执行继续；绑定形式的值变量可能是零值或不完整值，使用前需自行判断。
 - catch 块内可以继续使用 `let` 和嵌套 `catch`。
 
 限制：
 
-- 必须紧跟在只声明一个变量的 `let` 之后，中间不能有其他语句。
-- `catch <binding> as <error> {` 的绑定名必须与 let 变量名一致。
-- catch 头必须在一行内，`{` 不能换行。
-- 错误变量不能是 `_`，也不能与绑定变量同名。
-- 假定右侧表达式返回 `(value, error)`；返回数量和类型由 Go 编译器检查。
+- 绑定形式必须紧跟在只声明一个变量的 `let` 之后，中间不能有其他语句；`catch <binding> as <error> {` 的绑定名必须与 let 变量名一致。
+- 表达式形式可用于只返回 `error` 的方法或函数调用，表达式不能为空；绑定形式假定右侧表达式返回 `(value, error)`，返回数量和类型由 Go 编译器检查。
+- 两种形式的 catch 头都必须在一行内，`{` 不能换行。
+- 错误变量不能是 `_`，也不能与绑定变量同名；错误变量也不能使用 FGO 保留字 `let`、`catch`。
 - 不支持 `if`/`for`/`switch` 初始化语句中的 `let` 后接 catch。
 - `catch` 是上下文关键字；其他位置仍可作为普通标识符。`as` 也只在 catch 头部有特殊含义。
 
@@ -310,8 +325,8 @@ func notify() void {
 | `returns void throws` | `error` |
 | `throws err` | `(err error)` |
 | `returns throws err` | `(err error)` |
-| `returns (int) throws err` | `(_ int, err error)` |
-| `returns (int, string) throws err` | `(_ int, _ string, err error)` |
+| `returns (int) throws err` | `(___anonymous_return_value_1 int, err error)` |
+| `returns (int, string) throws err` | `(___anonymous_return_value_1 int, ___anonymous_return_value_2 string, err error)` |
 | `returns (value int) throws err` | `(value int, err error)` |
 | `returns (value int) throws` | `(value int, _ error)` |
 | `void` | 无返回值 |
@@ -364,16 +379,16 @@ func parse(text string) (value int, parseErr error) {
   - 可以在函数体内赋值；
   - 裸 `return` 会返回当前的命名结果；
   - 它**不会自动透传**内部调用产生的 error，仍然需要显式赋值或返回。
-- 如果普通返回值未命名而 error 命名，FGO 会为普通返回值生成空白名，例如：
+- 如果普通返回值未命名而 error 命名，FGO 会按顺序为普通返回值占用 `___anonymous_return_value_` 加数字序号（从 1 开始）的命名结果，例如：
   ```fgo
   returns (string) throws ex
   ```
   生成：
   ```go
-  (_ string, ex error)
+  (___anonymous_return_value_1 string, ex error)
   ```
-  空白名的普通返回值不能直接访问；需要显式 `return value, ex`。如果需要可读的名称，写成：
-  ```go
+  普通返回值未命名而 error 命名时，多个普通返回值依次得到 `___anonymous_return_value_1`、`___anonymous_return_value_2` 等名称；例如 `returns (int, string) throws ex` 生成 `(___anonymous_return_value_1 int, ___anonymous_return_value_2 string, ex error)`。如果命名 error 恰好占用了某个候选名，序号会继续递增避让。这些生成名是普通命名返回值，可显式 `return value, ex`，也可以裸 `return`；需要可读名称时写成：
+  ```fgo
   returns (value string) throws ex
   ```
   生成：
@@ -388,7 +403,7 @@ func parse(text string) (value int, parseErr error) {
   ```go
   (value string, _ error)
   ```
-- 注意：Go 里的 `(string, ex error)` **不是**“string 结果 + 命名 error”。它会被解析为两个命名 error（`string` 和 `ex` 都是名字，类型是 `error`）。因此 FGO 的命名 error 语法生成的是 `(_ string, ex error)` 或 `(value string, ex error)`。
+- 注意：Go 里的 `(string, ex error)` **不是**“string 结果 + 命名 error”。它会被解析为两个命名 error（`string` 和 `ex` 都是名字，类型是 `error`）。因此 FGO 的命名 error 语法生成的是 `(___anonymous_return_value_1 string, ex error)` 或 `(value string, ex error)`。
 - 函数类型、方法、函数字面量都支持命名 error。
 
 ### 5.4 类型断言、`if using` 与 `predict`
@@ -635,7 +650,7 @@ package main
 
 ## 9. 当前限制
 
-- `catch` 只支持紧随单变量 `let` 的形式，不支持初始化语句中的 let。
+- `catch` 支持紧随单变量 `let` 的绑定形式（不支持初始化语句中的 let），也支持对只返回 `error` 的表达式直接写 `catch <表达式> as <错误名> { ... }`。
 - 接口方法签名中的 `returns` 暂不支持。
 - `returns` 的类型列表中，部分命名、部分未命名会由 FGO 预处理报错；全部命名的列表会自动补 `_ error`。
 - 单返回值不写括号时，`void`/`throws` 作为普通类型名需要加括号。

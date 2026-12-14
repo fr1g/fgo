@@ -1,0 +1,5 @@
+package {{.Package}}
+
+function Add(a: int, b: int) returns int {
+    return a + b
+}

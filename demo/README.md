@@ -91,11 +91,11 @@ go tool fgo dev
 构建可执行文件：
 
 ```bash
-go tool fgo task build
+go tool fgo run build
 ./app
 ```
 
-`build` 是内置命令，所以要用 `task build` 执行 `fgo.json` 中定义的 build 任务。
+`build` 是内置命令，要执行 `fgo.json` 中定义的 build 任务需使用 `fgo run build`。
 
 ## 不用 go tool 的替代方式
 

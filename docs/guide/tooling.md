@@ -69,38 +69,52 @@ fgo [--root dir] [--itsmygo dir] [--gengo dir] [-v] <command> [args]
 
 | 命令 | 行为 |
 |---|---|
-| `fgo init [dir] [--module path]` | 创建 `go.mod`、`main.fgo`、`fgo.json`、`.gitignore` |
+| `fgo init [dir] [--module path] [--template name]` | 按内置模板创建项目；默认 `minimal` |
+| `fgo init --list-templates` | 列出内置项目模板 |
 | `fgo build [go build args]` | 生成 `.gengo` 并执行 `go build` |
-| `fgo run [pkg] [-- program args]` | 生成、构建并运行一个包；只接受一个包参数 |
+| `fgo run [pkg\|task] [-- program args]` | 生成、构建并运行一个包；参数匹配 `fgo.json` 任务名时执行任务 |
+| `fgo run --list` | 列出 `fgo.json` 任务 |
 | `fgo test [go test args]` | 生成 `.gengo` 并执行 `go test` |
 | `fgo transpile` | 只生成 `.gengo`，不接受参数 |
-| `fgo task [name]` | 列出或执行 `fgo.json` 任务 |
 | `<task>` | 无额外参数时，非内置任务名的简写 |
 | `fgo explain <Qualifier.Member>` | 查询 itsmygo 规则 |
 | `fgo clean` | 删除带标记的 `.gengo` |
-| `fgo version` | 打印版本和表数量 |
+| `fgo install [--dir dir] [--no-path]` | 安装当前 fgo 到 `~/.fgo`，覆盖前输出版本对比并配置用户 PATH |
+| `fgo uninstall [--dir dir] [--no-path]` | 删除 fgo 二进制、清理空安装目录和带标记的 PATH 配置 |
+| `fgo version` | 打印版本、编译时间戳和表数量 |
 
 构建与运行细节：
 
-- `fgo build -o path` 的 `-o` 相对调用目录解析；默认产物在 `.gengo` 中调用目录的镜像目录里，因此日常产出二进制建议用 `fgo task build` 或显式 `-o`。
+- `fgo build -o path` 的 `-o` 相对调用目录解析；默认产物在 `.gengo` 中调用目录的镜像目录里，因此日常产出二进制建议用 `fgo run build` 或显式 `-o`。
 - `fgo run` 在调用目录执行程序，程序参数放在 `--` 之后；程序退出码会透传（信号退出映射为 130）。
 - `fgo test` 的参数直接传给 `go test`。
 - `--root` 要求该目录直接包含 `go.mod`，不会向上查找；`build` / `run` / `test` 仍要求当前目录位于项目根内。
 - 所有命令都要求 `go` 在 `PATH` 中，包括 `init`、`version` 和任务列表。
 
+## 内置项目模板
+
+`fgo init --template <name>` 从内嵌模板生成项目，`fgo init --list-templates` 列出模板：
+
+| 模板 | 内容 |
+|---|---|
+| `minimal` | 默认模板：`go.mod`、`main.fgo`、`fgo.json`、`.gitignore` |
+| `library` | `go.mod`、`lib.fgo`、`lib_test.fgo`、`fgo.json`、`.gitignore` |
+
+模板文件已存在时保留不覆盖；`--module` 用于替换模块路径，`library` 的包名由模块路径最后一段清洗得到。
+
 ## go tool 与全局安装
 
-两种安装方式见 [快速开始](/guide/getting-started)。使用 `go tool` 时，命令统一写成 `go tool fgo ...`；使用全局安装时写 `fgo ...`。
+安装方式见 [快速开始](/guide/getting-started)。`fgo install` 会自动把安装目录写入用户 PATH，`fgo uninstall` 会移除二进制并清理它写入的 PATH 片段；`go install` 本身不会修改 PATH，需手动配置或再运行一次 `fgo install`。使用 `go tool` 时，命令统一写成 `go tool fgo ...`；使用全局安装时写 `fgo ...`。
 
 ## 任务脚本
 
 任务定义在 `fgo.json`，从当前目录向上查找。数组任务作为 FGO 子命令执行，字符串任务通过平台 shell 执行，工作目录是 `fgo.json` 所在目录。
 
 ```bash
-fgo task
-fgo task dev
-fgo dev          # 仅无额外参数时可用
-fgo task build   # 内置命令优先，自定义 build 任务必须显式写 task
+fgo run --list   # 列出任务
+fgo run dev      # 执行 dev 任务
+fgo dev          # 仅无额外参数且不与内置命令重名时可用
+fgo run build    # 显式执行同名的 build 任务；直接 fgo build 仍是内置命令
 ```
 
-任务不接受额外的命令行参数透传；参数请写进数组或字符串任务定义。完整格式、环境变量和退出码见 [任务脚本规范](/spec/tasks)。
+任务不接受额外的命令行参数透传；参数请写进数组或字符串任务定义。JSON 中与内置命令冲突的顶层简写会被忽略，只认内置命令；完整格式、环境变量和退出码见 [任务脚本规范](/spec/tasks)。

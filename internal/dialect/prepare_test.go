@@ -214,6 +214,40 @@ function main() {
 	}
 }
 
+/// Agent:::TestCatchExpressionErrorOnly catch error-only function calls
+func TestCatchExpressionErrorOnly(t *testing.T) {
+	source := []byte(`package main
+
+function main() {
+    catch useFunction(1, "x") as err {
+        panic(err)
+    }
+    catch worker.Run() as runErr {
+        _ = runErr
+    }
+}
+`)
+	prepared, err := Prepare("main.fgo", source)
+	if err != nil {
+		t.Fatalf("Prepare: %v", err)
+	}
+	text := string(prepared.Source)
+	for _, expected := range []string{
+		`if err := useFunction(1, "x"); err != nil {`,
+		`if runErr := worker.Run(); runErr != nil {`,
+	} {
+		if !strings.Contains(text, expected) {
+			t.Errorf("prepared source does not contain %q\n%s", expected, text)
+		}
+	}
+	if strings.Contains(text, "catch ") {
+		t.Errorf("catch syntax leaked into prepared source:\n%s", text)
+	}
+	if countLines(source) != countLines(prepared.Source) {
+		t.Errorf("line count changed: %d -> %d", countLines(source), countLines(prepared.Source))
+	}
+}
+
 /// Agent:::TestCatchNestedAndCase support nested and case bodies
 func TestCatchNestedAndCase(t *testing.T) {
 	source := []byte(`package main
@@ -257,6 +291,9 @@ func TestCatchErrors(t *testing.T) {
 		{"same", "package main\nfunc main() {\n    let value = f()\n    catch value as value {\n    }\n}\n"},
 		{"multilineheader", "package main\nfunc main() {\n    let value = f()\n    catch value as err\n    {\n        panic(err)\n    }\n}\n"},
 		{"ifinit", "package main\nfunc main() {\n    if let value = f(); value != 0 {\n    }\n    catch value as err {\n        panic(err)\n    }\n}\n"},
+		{"expressionblankerror", "package main\nfunc main() {\n    catch f() as _ {\n    }\n}\n"},
+		{"expressionmultiline", "package main\nfunc main() {\n    catch f() as err\n    {\n    }\n}\n"},
+		{"expressionmissing", "package main\nfunc main() {\n    catch as err {\n    }\n}\n"},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

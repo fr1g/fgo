@@ -20,6 +20,10 @@ import (
 func (a *App) commandInit(args []string) int {
 	module := ""
 	directory := ""
+	templateName := ""
+	moduleSet := false
+	templateSet := false
+	listTemplates := false
 	for index := 0; index < len(args); index++ {
 		arg := args[index]
 		switch {
@@ -28,9 +32,23 @@ func (a *App) commandInit(args []string) int {
 				return a.fail(fmt.Errorf("--module requires a value"))
 			}
 			module = args[index+1]
+			moduleSet = true
 			index++
 		case strings.HasPrefix(arg, "--module="):
 			module = strings.TrimPrefix(arg, "--module=")
+			moduleSet = true
+		case arg == "--template":
+			if index+1 >= len(args) {
+				return a.fail(fmt.Errorf("--template requires a value"))
+			}
+			templateName = args[index+1]
+			templateSet = true
+			index++
+		case strings.HasPrefix(arg, "--template="):
+			templateName = strings.TrimPrefix(arg, "--template=")
+			templateSet = true
+		case arg == "--list-templates":
+			listTemplates = true
 		case strings.HasPrefix(arg, "-"):
 			return a.fail(fmt.Errorf("unknown init flag %q", arg))
 		case directory == "":
@@ -39,6 +57,26 @@ func (a *App) commandInit(args []string) int {
 			return a.fail(fmt.Errorf("init accepts at most one directory"))
 		}
 	}
+	if listTemplates {
+		if directory != "" || moduleSet || templateSet {
+			return a.fail(fmt.Errorf("--list-templates cannot be combined with a directory, --module or --template"))
+		}
+		fmt.Fprintln(a.Stdout, "Available templates:")
+		for _, item := range projectTemplates {
+			fmt.Fprintf(a.Stdout, "  %-10s %s\n", item.Name, item.Description)
+		}
+		return 0
+	}
+	if templateSet && strings.TrimSpace(templateName) == "" {
+		return a.fail(fmt.Errorf("--template requires a value"))
+	}
+	if templateName == "" {
+		templateName = "minimal"
+	}
+	projectTemplate, ok := findProjectTemplate(templateName)
+	if !ok {
+		return a.fail(fmt.Errorf("unknown template %q; available: %s", templateName, strings.Join(listProjectTemplateNames(), ", ")))
+	}
 	if directory == "" {
 		directory = "."
 	}
@@ -46,57 +84,37 @@ func (a *App) commandInit(args []string) int {
 	if err != nil {
 		return a.fail(err)
 	}
-	if err := os.MkdirAll(absolute, 0o755); err != nil {
-		return a.fail(err)
-	}
 	if module == "" {
 		module = defaultModulePath(absolute)
 	}
-
-	goModPath := filepath.Join(absolute, "go.mod")
-	if _, err := os.Stat(goModPath); os.IsNotExist(err) {
-		content := fmt.Sprintf("module %s\n\ngo 1.24\n", module)
-		if err := os.WriteFile(goModPath, []byte(content), 0o644); err != nil {
-			return a.fail(err)
-		}
-		fmt.Fprintf(a.Stdout, "created %s\n", goModPath)
-	} else {
-		fmt.Fprintf(a.Stdout, "kept existing %s\n", goModPath)
-	}
-
-	mainPath := filepath.Join(absolute, "main.fgo")
-	if _, err := os.Stat(mainPath); os.IsNotExist(err) {
-		content := `package main
-
-import "fmt"
-
-function main() {
-    let message = "Hello, FGO!"
-    Format.PrintLine(message)
-}
-`
-		if err := os.WriteFile(mainPath, []byte(content), 0o644); err != nil {
-			return a.fail(err)
-		}
-		fmt.Fprintf(a.Stdout, "created %s\n", mainPath)
-	} else {
-		fmt.Fprintf(a.Stdout, "kept existing %s\n", mainPath)
-	}
-
-	taskPath := filepath.Join(absolute, "fgo.json")
-	if _, err := os.Stat(taskPath); os.IsNotExist(err) {
-		if err := os.WriteFile(taskPath, []byte(defaultTaskManifest), 0o644); err != nil {
-			return a.fail(err)
-		}
-		fmt.Fprintf(a.Stdout, "created %s\n", taskPath)
-	} else {
-		fmt.Fprintf(a.Stdout, "kept existing %s\n", taskPath)
-	}
-
-	if err := ensureGitignore(absolute); err != nil {
+	packageName := templatePackageName(module, absolute)
+	files, err := renderProjectTemplate(projectTemplate.Name, module, packageName)
+	if err != nil {
 		return a.fail(err)
 	}
-	fmt.Fprintln(a.Stdout, "next: cd into the project and run fgo task dev")
+	if err := os.MkdirAll(absolute, 0o755); err != nil {
+		return a.fail(err)
+	}
+	for _, relative := range sortedTemplatePaths(files) {
+		target := filepath.Join(absolute, relative)
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return a.fail(err)
+		}
+		if _, err := os.Stat(target); os.IsNotExist(err) {
+			if err := os.WriteFile(target, files[relative], 0o644); err != nil {
+				return a.fail(err)
+			}
+			fmt.Fprintf(a.Stdout, "created %s\n", target)
+		} else if err != nil {
+			return a.fail(err)
+		} else {
+			fmt.Fprintf(a.Stdout, "kept existing %s\n", target)
+		}
+	}
+	if err := ensureGitignore(absolute, projectTemplate.Gitignore); err != nil {
+		return a.fail(err)
+	}
+	fmt.Fprintln(a.Stdout, projectTemplate.NextHint)
 	return 0
 }
 
@@ -138,20 +156,9 @@ func (a *App) commandTest(ctx context.Context, options GlobalOptions, args []str
 	return 0
 }
 
-/// Agent:::commandRun generate .gengo, build one package and execute it
+/// Agent:::commandRun run a fgo.json task or generate, build and execute a package
 func (a *App) commandRun(ctx context.Context, options GlobalOptions, args []string) int {
-	project, build, err := a.prepare(options)
-	if err != nil {
-		return a.fail(err)
-	}
-	a.printBuild(build)
-	runDir, err := a.shadowWorkingDir(project, build)
-	if err != nil {
-		return a.fail(err)
-	}
-
 	programArgs := []string{}
-	packageArg := "."
 	commandArgs := args
 	for index, arg := range args {
 		if arg == "--" {
@@ -160,11 +167,39 @@ func (a *App) commandRun(ctx context.Context, options GlobalOptions, args []stri
 			break
 		}
 	}
-	if len(commandArgs) > 1 {
-		return a.fail(fmt.Errorf("fgo run accepts one package before '--'"))
+	if len(commandArgs) == 1 && commandArgs[0] == "--list" {
+		if len(programArgs) > 0 {
+			return a.fail(fmt.Errorf("fgo run --list accepts no arguments"))
+		}
+		return a.listProjectTasks(options)
 	}
+	if len(commandArgs) > 1 {
+		return a.fail(fmt.Errorf("fgo run accepts one package or task before '--'"))
+	}
+	packageArg := "."
 	if len(commandArgs) == 1 {
-		packageArg = commandArgs[0]
+		taskName := commandArgs[0]
+		manifestPath, scripts, found, err := a.findRunTask(options, taskName)
+		if err != nil {
+			return a.fail(err)
+		}
+		if found {
+			if len(programArgs) > 0 {
+				return a.fail(fmt.Errorf("task %q does not accept arguments", taskName))
+			}
+			return a.runTask(ctx, options, manifestPath, scripts, taskName) // execute fgo.json task
+		}
+		packageArg = taskName
+	}
+
+	project, build, err := a.prepare(options)
+	if err != nil {
+		return a.fail(err)
+	}
+	a.printBuild(build)
+	runDir, err := a.shadowWorkingDir(project, build)
+	if err != nil {
+		return a.fail(err)
 	}
 
 	binaryDir, err := os.MkdirTemp("", "fgo-run-*")
@@ -322,8 +357,24 @@ func (a *App) commandVersion(options GlobalOptions) int {
 	} else {
 		fmt.Fprintf(a.Stderr, "fgo: warning: load itsmygo tables: %v\n", err)
 	}
-	fmt.Fprintf(a.Stdout, "fgo %s (%s %s/%s), itsmygo tables: %d\n", Version, runtime.Version(), runtime.GOOS, runtime.GOARCH, tableCount)
+	fmt.Fprintf(a.Stdout, "fgo %s (build %s, %s %s/%s), itsmygo tables: %d\n", Version, effectiveBuildTimestamp(), runtime.Version(), runtime.GOOS, runtime.GOARCH, tableCount)
 	return 0
+}
+
+/// Agent:::effectiveBuildTimestamp return linker timestamp or executable modification time
+func effectiveBuildTimestamp() string {
+	if timestamp := strings.TrimSpace(BuildTimestamp); timestamp != "" {
+		return timestamp
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		return "unknown"
+	}
+	info, err := os.Stat(executable)
+	if err != nil {
+		return "unknown"
+	}
+	return info.ModTime().UTC().Format(time.RFC3339)
 }
 
 /// Agent:::prepare discover the project, load tables and build the shadow tree
@@ -389,14 +440,13 @@ func defaultModulePath(directory string) string {
 }
 
 /// Agent:::ensureGitignore append generated paths to the project .gitignore
-func ensureGitignore(directory string) error {
+func ensureGitignore(directory string, needed []string) error {
 	path := filepath.Join(directory, ".gitignore")
 	data, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
 		return err
 	}
 	text := string(data)
-	needed := []string{".gengo/", "/app"}
 	for _, wanted := range needed {
 		found := false
 		for _, line := range strings.Split(text, "\n") {
@@ -415,13 +465,3 @@ func ensureGitignore(directory string) error {
 	}
 	return os.WriteFile(path, []byte(text), 0o644)
 }
-
-// defaultTaskManifest is created by fgo init.
-const defaultTaskManifest = `{
-  "scripts": {
-    "dev": ["run", "."],
-    "build": ["build", "-o", "./app", "."],
-    "test": ["test", "./..."]
-  }
-}
-`

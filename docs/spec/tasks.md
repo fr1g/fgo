@@ -3,12 +3,12 @@
 下文命令使用全局安装的 `fgo`；使用 `go tool` 时替换为 `go tool fgo`。FGO 提供一个不依赖 npm 的项目任务入口：
 
 ```bash
-fgo task          # 列出脚本
-fgo task dev      # 显式执行名为 dev 的任务
+fgo run --list    # 列出脚本
+fgo run dev       # 执行名为 dev 的任务
 fgo dev           # 无额外参数且不是内置命令时的简写
 ```
 
-任务定义在 `fgo.json`。`fgo task` 会从当前目录向上查找 `fgo.json`，脚本以它所在目录为工作目录。数组任务会切换到该目录再调用 fgo，因此该目录或祖先目录必须有 `go.mod`；如果 `fgo.json` 位于 `go.mod` 之上，请改用字符串任务并在脚本里 `cd` 到项目目录。
+任务定义在 `fgo.json`。`fgo run <任务名>` 会从当前目录向上查找 `fgo.json`，脚本以它所在目录为工作目录。数组任务会切换到该目录再调用 fgo，因此该目录或祖先目录必须有 `go.mod`；如果 `fgo.json` 位于 `go.mod` 之上，请改用字符串任务并在脚本里 `cd` 到项目目录。
 
 ## 1. 文件格式
 
@@ -65,9 +65,9 @@ fgo dev           # 无额外参数且不是内置命令时的简写
 使用：
 
 ```bash
-fgo task dev
-fgo task build
-fgo task test
+fgo run dev
+fgo run build
+fgo run test
 ```
 
 ## 3. 执行语义
@@ -82,10 +82,11 @@ fgo task test
   - 在 `fgo.json` 所在目录执行；
   - 退出码原样返回；
   - 跨平台 shell 语法有差异，纯 Go 任务优先使用数组形式。
-- `fgo task` 不带参数时列出任务；带参数时只接受一个任务名。
-- 非内置命令名只在没有额外参数时尝试作为任务执行，因此 `go tool fgo dev` 等价于 `go tool fgo task dev`；`fgo dev extra` 不会查找任务。
-- 内置命令优先；`build` 和 `test` 都是内置命令，如果脚本名与它们冲突，必须用 `fgo task <name>`。
-- 未知任务：`fgo task missing` 返回 1 并列出可用任务；简写 `fgo missing` 返回 2 和通用用法提示。
+- `fgo run --list` 列出任务；`fgo run` 不带参数时仍运行当前包 `.`；`fgo run <任务名>` 只接受一个任务名，不能从命令行追加参数。
+- `fgo run <name>` 中，如果 `name` 不是路径形式且匹配 `fgo.json` 任务名，则执行任务；否则作为包路径交给 Go 构建运行。
+- 非内置命令名只在没有额外参数时尝试作为顶层任务简写执行，因此 `go tool fgo dev` 等价于 `go tool fgo run dev`；`fgo dev extra` 不会查找任务。
+- 内置命令优先；`build`、`test`、`run` 等都是内置命令。`fgo.json` 中与内置命令同名的顶层简写会被忽略，冲突只认内置命令；要执行同名任务需显式使用 `fgo run <name>`。
+- 未知任务：`fgo run missing` 若 `missing` 不是任务会按包路径处理并编译失败；`fgo run --list` 在缺少 `fgo.json` 时返回 1。
 - 任务一次只执行一个，不提供并行编排，也不支持从命令行向任务追加参数；参数请写进数组或字符串任务。
 
 ## 4. 与 npm 的关系
@@ -96,9 +97,9 @@ npm 不是必需依赖。需要 npm 的项目可以在 `package.json` 中转发�
 {
   "private": true,
   "scripts": {
-    "fgo:dev": "fgo task dev",
-    "fgo:build": "fgo task build",
-    "fgo:test": "fgo task test"
+    "fgo:dev": "fgo run dev",
+    "fgo:build": "fgo run build",
+    "fgo:test": "fgo run test"
   }
 }
 ```
@@ -111,15 +112,26 @@ npm 不是必需依赖。需要 npm 的项目可以在 `package.json` 中转发�
 "fgo:dev": "fgo run ."
 ```
 
-但推荐通过 `fgo task` 统一入口，避免 npm 和 FGO 各自维护一套参数。
+但推荐通过 `fgo run <任务名>` 统一入口，避免 npm 和 FGO 各自维护一套参数。
 
 ## 5. 在项目里运行 fgo
 
 Go 的模块系统不会像 npm 那样自动创建 `node_modules/.bin` 并把工具目录加进 PATH。因此“在项目里直接执行 `fgo`”需要选择一种方式：
 
-### 方式一：全局安装
+### 方式一：全局安装并配置 PATH
 
 个人开发最省事：
+
+```bash
+cd /path/to/fgo
+go run ./cmd/fgo install
+```
+
+`fgo install` 会把可执行文件保存到 `~/.fgo/fgo`（Windows 为 `%USERPROFILE%\.fgo\fgo.exe`），不再写入 `GOBIN` / `GOPATH/bin`；目标已存在时会先读取旧版本，输出版本对比（`upgrade` / `downgrade` / `same version`）再覆盖，并在目录不在 PATH 时自动写入 shell 配置（zsh/bash/fish/sh；Windows 更新用户级 PATH）。`--dir <dir>` 可指定目录，`--no-path` 只安装不改配置。已发布模块可用 `go run github.com/fr1g/fgo/cmd/fgo@latest install` 引导；任意已有二进制执行 `fgo install` 即可。
+
+卸载时执行 `fgo uninstall`（同样支持 `--dir` 和 `--no-path`）：删除 `~/.fgo/fgo`，安装目录为空时一并删除，并从 shell 配置或 Windows 用户级 PATH 中移除带标记的 PATH 片段，不删除手工写入的 PATH 行。
+
+也可以继续手动执行：
 
 ```bash
 cd /path/to/fgo
@@ -135,7 +147,7 @@ export PATH="$(go env GOPATH)/bin:$PATH"
 之后在任意 FGO 项目里：
 
 ```bash
-fgo task dev
+fgo run dev
 ```
 
 项目目录内不产生 fgo 二进制。缺点是多项目共用同一个安装版本。
@@ -153,7 +165,7 @@ go mod edit -require=github.com/fr1g/fgo@v0.0.0
 go mod edit -replace=github.com/fr1g/fgo=/path/to/fgo
 go get -tool github.com/fr1g/fgo/cmd/fgo
 
-go tool fgo task dev
+go tool fgo run dev
 # 只在没有额外参数时可以简写
 go tool fgo dev
 ```
@@ -173,7 +185,7 @@ exec go tool fgo "$@"
 
 ```bash
 chmod +x fgo
-./fgo task dev
+./fgo run dev
 ```
 
 Windows 对应 `fgo.cmd`：
@@ -187,7 +199,7 @@ go tool fgo %*
 
 ## 6. 当前不做
 
-- 不做 watch；`fgo task dev` 是一次性运行。
+- 不做 watch；`fgo run dev` 是一次性运行。
 - 不做 HMR/热更新。
 - 不做任务依赖图、并行执行、增量任务图。
 - 不做文件监听或自动重启。

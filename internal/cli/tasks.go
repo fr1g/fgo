@@ -87,8 +87,8 @@ func loadTaskScripts(manifestPath string) (map[string]taskScript, error) {
 	return scripts, nil
 }
 
-/// Agent:::commandTask list or execute a native project task
-func (a *App) commandTask(ctx context.Context, options GlobalOptions, args []string) int {
+/// Agent:::listProjectTasks list tasks from the nearest fgo.json
+func (a *App) listProjectTasks(options GlobalOptions) int {
 	manifestPath, err := findTaskManifest(options.Root)
 	if err != nil {
 		return a.fail(err)
@@ -97,14 +97,27 @@ func (a *App) commandTask(ctx context.Context, options GlobalOptions, args []str
 	if err != nil {
 		return a.fail(err)
 	}
-	if len(args) > 1 {
-		return a.fail(fmt.Errorf("usage: fgo task [name]"))
+	a.listTasks(manifestPath, scripts)
+	return 0
+}
+
+/// Agent:::findRunTask look up a task name for fgo run
+func (a *App) findRunTask(options GlobalOptions, name string) (string, map[string]taskScript, bool, error) {
+	if name == "" || name == "." || name == ".." || strings.HasPrefix(name, ".") || strings.ContainsAny(name, `/\`) {
+		return "", nil, false, nil
 	}
-	if len(args) == 0 {
-		a.listTasks(manifestPath, scripts)
-		return 0
+	manifestPath, err := findTaskManifest(options.Root)
+	if err != nil {
+		return "", nil, false, nil
 	}
-	return a.runTask(ctx, options, manifestPath, scripts, args[0])
+	scripts, err := loadTaskScripts(manifestPath)
+	if err != nil {
+		return "", nil, false, err
+	}
+	if _, ok := scripts[name]; !ok {
+		return "", nil, false, nil
+	}
+	return manifestPath, scripts, true, nil
 }
 
 /// Agent:::tryTaskFallback run a script when a non-built-in command matches it
@@ -141,8 +154,13 @@ func (a *App) runTask(ctx context.Context, options GlobalOptions, manifestPath s
 	if len(script.Args) == 0 {
 		return a.fail(fmt.Errorf("task %q has no command", name))
 	}
-	if script.Args[0] == "task" {
-		return a.fail(fmt.Errorf("task %q cannot invoke fgo task recursively", name))
+	if script.Args[0] == "run" && len(script.Args) >= 2 {
+		candidate := script.Args[1]
+		if !strings.HasPrefix(candidate, ".") && !strings.ContainsAny(candidate, `/\`) {
+			if _, exists := scripts[candidate]; exists {
+				return a.fail(fmt.Errorf("task %q cannot invoke task %q via run recursively", name, candidate))
+			}
+		}
 	}
 
 	tableDir := ""

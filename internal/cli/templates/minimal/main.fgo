@@ -1,0 +1,8 @@
+package main
+
+import "fmt"
+
+function main() {
+    let message = "Hello, FGO!"
+    Format.PrintLine(message)
+}

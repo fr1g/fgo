@@ -117,7 +117,21 @@ catch value as err {
 }
 ```
 
-`let` 是 `:=` 的替代，`:=` 在 FGO 中是错误（`@` 原样块内除外）。`catch` 只支持紧跟在只声明一个变量的 `let` 后面。
+`let` 是 `:=` 的替代，`:=` 在 FGO 中是错误（`@` 原样块内除外）。`catch` 支持紧跟在只声明一个变量的 `let` 后面的绑定形式，也支持只返回 `error` 的表达式形式：
+
+```fgo
+catch useFunction() as err {
+    panic(err)
+}
+```
+
+对应 Go：
+
+```go
+if err := useFunction(); err != nil {
+    panic(err)
+}
+```
 
 ## 返回值
 
@@ -386,5 +400,5 @@ import {
 
 - `.fgo` 不直接交给 Go 编译器，先生成 `.gengo/`。
 - `.gengo` 是临时影子模块；`fgo init` 会把它加入 `.gitignore`，手工创建的项目需要自行添加。
-- 可用 `fgo run/build/test`、`fgo task`。
+- 可用 `fgo run/build/test`；`fgo run <任务名>` 执行 `fgo.json` 任务，`fgo run --list` 列出任务。
 - 可通过 `go tool fgo` 运行，项目无需放二进制。

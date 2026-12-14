@@ -228,9 +228,9 @@ func TestInit(t *testing.T) {
 		t.Fatalf("unexpected generated project output:\n%s", stdout)
 	}
 
-	code, stdout, stderr = runCli(t, "task", "dev")
+	code, stdout, stderr = runCli(t, "run", "dev")
 	if code != 0 {
-		t.Fatalf("fgo task dev failed (%d)\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+		t.Fatalf("fgo run dev failed (%d)\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
 	if !strings.Contains(stdout, "Hello, FGO!") {
 		t.Fatalf("unexpected task dev output:\n%s", stdout)
@@ -326,7 +326,14 @@ function main() {
     catch ok as err {
         panic(err)
     }
+    catch failOnly() as onlyErr {
+        Format.PrintLine("caught-only:", onlyErr)
+    }
     Format.PrintLine(value, ok)
+}
+
+function failOnly() throws {
+    return Format.ErrorFormat("only-error")
 }
 `,
 	})
@@ -334,7 +341,7 @@ function main() {
 	if code != 0 {
 		t.Fatalf("fgo run exited %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	if !strings.Contains(stdout, "caught:") || !strings.Contains(stdout, "0 40") {
+	if !strings.Contains(stdout, "caught:") || !strings.Contains(stdout, "caught-only: only-error") || !strings.Contains(stdout, "0 40") {
 		t.Fatalf("unexpected catch output:\n%s", stdout)
 	}
 	generated, err := os.ReadFile(filepath.Join(root, ".gengo", "main_fgo.go"))
@@ -342,7 +349,7 @@ function main() {
 		t.Fatal(err)
 	}
 	text := string(generated)
-	for _, fragment := range []string{"value, err := fgo_strconv.ToInteger(\"bad\")", "if err != nil {", "ok, err := fgo_strconv.ToInteger(\"40\")"} {
+	for _, fragment := range []string{"value, err := fgo_strconv.ToInteger(\"bad\")", "if err != nil {", "ok, err := fgo_strconv.ToInteger(\"40\")", "if onlyErr := failOnly(); onlyErr != nil {"} {
 		if !strings.Contains(text, fragment) {
 			t.Errorf("generated source does not contain %q\n%s", fragment, text)
 		}
@@ -534,7 +541,7 @@ function main() {
 		t.Fatal(err)
 	}
 	text := string(generated)
-	for _, fragment := range []string{"(_ int, parseErr error)", "(value string, err error)", "(failure error)"} {
+	for _, fragment := range []string{"(___anonymous_return_value_1 int, parseErr error)", "(value string, err error)", "(failure error)"} {
 		if !strings.Contains(text, fragment) {
 			t.Errorf("generated source does not contain %q\n%s", fragment, text)
 		}
