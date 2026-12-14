@@ -14,7 +14,7 @@ export default defineConfig({
     languages: [go, fgo]
   },
   head: [
-    ['meta', { name: 'theme-color', content: '#5b8def' }]
+    ['meta', { name: 'theme-color', content: '#009966' }]
   ],
   themeConfig: {
     nav: [

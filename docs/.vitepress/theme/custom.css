@@ -1,4 +1,97 @@
 /*
+ * Tailwind v4.3 "mist" palette and utility values.
+ * The docs site does not run Tailwind, so these are the exact design tokens.
+ */
+:root {
+  --radius-xl: 0.75rem;
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+
+  --color-mist-50: oklch(98.7% 0.002 197.1);
+  --color-mist-100: oklch(96.3% 0.002 197.1);
+  --color-mist-200: oklch(92.5% 0.005 214.3);
+  --color-mist-300: oklch(87.2% 0.007 219.6);
+  --color-mist-400: oklch(72.3% 0.014 214.4);
+  --color-mist-500: oklch(56% 0.021 213.5);
+  --color-mist-600: oklch(45% 0.017 213.2);
+  --color-mist-700: oklch(37.8% 0.015 216);
+  --color-mist-800: oklch(27.5% 0.011 216.9);
+  --color-mist-900: oklch(21.8% 0.008 223.9);
+  --color-mist-950: oklch(14.8% 0.004 228.8);
+
+  --color-emerald-50: oklch(97.9% 0.021 166.113);
+  --color-emerald-100: oklch(95% 0.052 163.051);
+  --color-emerald-200: oklch(90.5% 0.093 164.15);
+  --color-emerald-300: oklch(84.5% 0.143 164.978);
+  --color-emerald-400: oklch(76.5% 0.177 163.223);
+  --color-emerald-500: oklch(69.6% 0.17 162.48);
+  --color-emerald-600: oklch(59.6% 0.145 163.225);
+  --color-emerald-700: oklch(50.8% 0.118 165.612);
+  --color-emerald-800: oklch(43.2% 0.095 166.913);
+  --color-emerald-900: oklch(37.8% 0.077 168.94);
+  --color-emerald-950: oklch(26.2% 0.051 172.552);
+
+  --vp-c-brand-1: var(--color-emerald-800);
+  --vp-c-brand-2: var(--color-emerald-700);
+  --vp-c-brand-3: var(--color-emerald-600);
+  --vp-c-brand-soft: oklch(69.6% 0.17 162.48 / 14%);
+
+  --vp-c-bg: var(--color-mist-50);
+  --vp-c-bg-alt: var(--color-mist-100);
+  --vp-c-bg-elv: var(--color-mist-50);
+  --vp-c-bg-soft: var(--color-mist-100);
+  --vp-c-border: var(--color-mist-300);
+  --vp-c-divider: var(--color-mist-200);
+  --vp-c-gutter: var(--color-mist-200);
+
+  --vp-c-text-1: var(--color-mist-900);
+  --vp-c-text-2: var(--color-mist-700);
+  --vp-c-text-3: var(--color-mist-500);
+
+  --vp-c-default-1: var(--color-mist-300);
+  --vp-c-default-2: var(--color-mist-200);
+  --vp-c-default-3: var(--color-mist-100);
+  --vp-c-default-soft: oklch(56% 0.021 213.5 / 14%);
+}
+
+.dark {
+  --vp-c-brand-1: var(--color-emerald-400);
+  --vp-c-brand-2: var(--color-emerald-500);
+  --vp-c-brand-3: var(--color-emerald-700);
+  --vp-c-brand-soft: oklch(76.5% 0.177 163.223 / 16%);
+
+  --vp-c-bg: var(--color-mist-900);
+  --vp-c-bg-alt: var(--color-mist-950);
+  --vp-c-bg-elv: var(--color-mist-800);
+  --vp-c-bg-soft: var(--color-mist-800);
+  --vp-c-border: var(--color-mist-700);
+  --vp-c-divider: var(--color-mist-800);
+  --vp-c-gutter: var(--color-mist-950);
+
+  --vp-c-text-1: var(--color-mist-100);
+  --vp-c-text-2: var(--color-mist-400);
+  --vp-c-text-3: var(--color-mist-500);
+
+  --vp-c-default-1: var(--color-mist-600);
+  --vp-c-default-2: var(--color-mist-700);
+  --vp-c-default-3: var(--color-mist-800);
+  --vp-c-default-soft: oklch(72.3% 0.014 214.4 / 16%);
+
+  --shadow-xl: 0 24px 48px -12px rgb(0 0 0 / 0.65), 0 10px 20px -8px rgb(0 0 0 / 0.55);
+}
+
+.rounded-xl {
+  border-radius: var(--radius-xl);
+}
+
+.shadow-xl {
+  box-shadow: var(--shadow-xl);
+}
+
+.bg-mist-700 {
+  background-color: var(--color-mist-700);
+}
+
+/*
  * 主页最后一张特性卡片（AI Slop 警告）独占整行。
  * 如果以后调整 features 顺序，需要同步修改这里的 :last-child。
  */
@@ -6,4 +99,29 @@
   flex: 0 0 100%;
   width: 100%;
   max-width: 100%;
+}
+
+/* 主页 hero 视觉位：FGO 图标卡片 */
+.fgo-hero-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.fgo-logo-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(18rem, 100%);
+  aspect-ratio: 1;
+  padding: 1.5rem;
+}
+
+.fgo-logo-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
