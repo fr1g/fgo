@@ -117,7 +117,7 @@ catch value as err {
 }
 ```
 
-`let` 是 `:=` 的替代，`:=` 在 FGO 中是错误。`catch` 只支持紧跟在只声明一个变量的 `let` 后面。
+`let` 是 `:=` 的替代，`:=` 在 FGO 中是错误（`@` 原样块内除外）。`catch` 只支持紧跟在只声明一个变量的 `let` 后面。
 
 ## 返回值
 
@@ -168,7 +168,7 @@ FGO 写 `null`，生成 Go 的 `nil`：
 var value: any = null
 ```
 
-`.fgo` 里出现 `nil` 会报错。
+`.fgo` 里出现 `nil` 会报错；`@` 原样块和独立的 `.go` 文件不受影响。
 
 ## 数组和切片
 
@@ -214,7 +214,7 @@ var (
 冒号只绑定紧邻名字：
 
 ```fgo
-var a, b: string    // 只有 b 是 string
+var a, b: string = "a", "b"    // a 推断，b 是 string
 ```
 
 函数/方法参数必须逐项显式：
@@ -300,7 +300,7 @@ class Saber servantof Go realize Greeter {
 `servantof` 是 Go embedding，不是虚继承；没有 vtable、构造函数链和动态分派。
 :::
 
-- 详细语义见 [假 class](../CLASSES.md)。
+- 详细语义见 [假 class 语法](/guide/classes)。
 
 ## 控制结构
 
@@ -341,7 +341,7 @@ predict {
 `is` 是布尔检查，不绑定断言值；`using` 的两变量形式以第二个变量为条件，一变量形式生成 `!= nil`。
 :::
 
-- `is` 是布尔检查，不绑定断言值。
+- `is` 是布尔检查，不绑定断言值；类型只支持简单名字、限定名、指针和后缀数组/切片，map、func、chan、struct 和泛型类型不支持。
 - `using` 两变量时第二个是条件，一变量时条件是 `!= nil`。
 - `predict` 生成 `defer func() { ... }()`。
 
@@ -365,7 +365,7 @@ import {
 
 - 裸名字通过 itsmygo 解析。
 - `@"path"` 是原生 Go 路径。
-- 最终 import path 仍是 `fmt`、`strings`、`strconv`，wrapper 在 `.gengo` 中生成。
+- 源码解析后得到原始路径，生成代码中会改写为 `<module>/fgo_std/<path>` wrapper；wrapper 在 `.gengo` 中生成，含原样块的文件还会保留原始 import。
 
 ## 标准库
 
@@ -385,6 +385,6 @@ import {
 ## 构建
 
 - `.fgo` 不直接交给 Go 编译器，先生成 `.gengo/`。
-- `.gengo` 是临时影子模块，已忽略。
+- `.gengo` 是临时影子模块；`fgo init` 会把它加入 `.gitignore`，手工创建的项目需要自行添加。
 - 可用 `fgo run/build/test`、`fgo task`。
 - 可通过 `go tool fgo` 运行，项目无需放二进制。

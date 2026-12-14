@@ -1,0 +1,9 @@
+/*
+ * 主页最后一张特性卡片（AI Slop 警告）独占整行。
+ * 如果以后调整 features 顺序，需要同步修改这里的 :last-child。
+ */
+.VPFeatures .items > .item:last-child {
+  flex: 0 0 100%;
+  width: 100%;
+  max-width: 100%;
+}

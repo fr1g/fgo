@@ -21,7 +21,7 @@ FGO 不是新语言，而是 Go 的可读投影。下面这些原则用于判断
 - `throws` 优先于 `throwable`
 - `Format.PrintLine` 优先于 `fmt.Println`
 
-原生写法通常仍兼容，但文档只推荐正式写法。
+长写别名（`func`、`chan`）和原生 `import` 仍兼容；`:=`、`nil`、旧类型顺序等 Go 声明写法会被拒绝。文档只推荐正式写法。
 
 ::: tip
 别名是为了迁移和互操作，不是为了鼓励长期混用。
@@ -36,7 +36,7 @@ FGO 不是新语言，而是 Go 的可读投影。下面这些原则用于判断
 - 空值必须写 `null`。
 
 ::: warning
-`var string a, b` 不会让 `b` 变成 string。类型只作用于 `a`；共享类型必须显式分组。
+`var string a, b` 不会让 `b` 变成 string。类型只作用于 `a`；共享类型必须重复类型或使用 `var (a, b): T`。
 :::
 
 ## 4. 一个概念一个主要写法
@@ -92,7 +92,7 @@ const [a, b]: string = ["x", "y"]
 - 普通 import path 继续可用。
 
 ::: warning
-不要直接 import `.gengo/fgo_std/...`；wrapper 是生成物。
+不要直接 import `<module>/fgo_std/...`；wrapper 是生成物。
 :::
 
 ## 8. 错误处理必须显式

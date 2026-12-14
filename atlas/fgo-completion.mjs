@@ -9,9 +9,16 @@ export const fgoKeywords = [
   'map', 'chan', 'func', 'select', 'switch', 'case',
   'default', 'defer', 'go', 'range', 'return', 'break',
   'continue', 'fallthrough', 'if', 'else', 'for',
+  'import', 'package', 'goto',
 ]
 
-export const fgoPackages = ['Format', 'String', 'Text', 'OS', 'IO', 'File', 'Path', 'Time', 'Errors', 'Sync']
+// Keep this in sync with internal/itsmygo/builtin/*.itsmygo.
+export const fgoPackages = [
+  'Format', 'String', 'Text', 'OS', 'IO', 'Errors', 'Sort', 'Time',
+  'Math', 'Bytes', 'BufferedIO', 'Path', 'FilePath', 'HTTP', 'URL',
+  'JSON', 'Log', 'Flag', 'Context', 'Sync', 'Unicode', 'UTF8',
+  'Random', 'SecureRandom', 'Process',
+]
 
 /**
  * Collect a best-effort set of local names from FGO source.

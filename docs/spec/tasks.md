@@ -1,14 +1,14 @@
 # FGO 原生任务脚本
 
-FGO 提供一个不依赖 npm 的项目任务入口：
+下文命令使用全局安装的 `fgo`；使用 `go tool` 时替换为 `go tool fgo`。FGO 提供一个不依赖 npm 的项目任务入口：
 
 ```bash
 fgo task          # 列出脚本
 fgo task dev      # 显式执行名为 dev 的任务
-fgo dev           # 非内置命令名时的简写
+fgo dev           # 无额外参数且不是内置命令时的简写
 ```
 
-任务定义在项目根目录的 `fgo.json`。位置不要求与 `go.mod` 相同；`fgo task` 会从当前目录向上查找 `fgo.json`，脚本以 `fgo.json` 所在目录为工作目录。
+任务定义在 `fgo.json`。`fgo task` 会从当前目录向上查找 `fgo.json`，脚本以它所在目录为工作目录。数组任务会切换到该目录再调用 fgo，因此该目录或祖先目录必须有 `go.mod`；如果 `fgo.json` 位于 `go.mod` 之上，请改用字符串任务并在脚本里 `cd` 到项目目录。
 
 ## 1. 文件格式
 
@@ -76,16 +76,17 @@ fgo task test
   - 在 `fgo.json` 所在目录执行；
   - 直接调用当前 fgo 命令分发逻辑，不依赖 `fgo` 在 `PATH` 中；
   - 可以直接使用全局参数，例如 `["--verbose", "run", "."]`；
+  - 退出码使用内层 fgo 命令的退出码；
   - 不允许直接递归调用 `task`。
 - 字符串任务：
   - 在 `fgo.json` 所在目录执行；
   - 退出码原样返回；
   - 跨平台 shell 语法有差异，纯 Go 任务优先使用数组形式。
-- `fgo task` 不带参数时列出任务。
-- 非内置命令名会尝试作为任务执行，因此 `go tool fgo dev` 等价于 `go tool fgo task dev`。
-- 内置命令优先；如果脚本名与内置命令冲突，必须用 `fgo task <name>`。
-- 未知任务返回非零退出码并列出可用任务。
-- 任务一次只执行一个，不提供并行编排。
+- `fgo task` 不带参数时列出任务；带参数时只接受一个任务名。
+- 非内置命令名只在没有额外参数时尝试作为任务执行，因此 `go tool fgo dev` 等价于 `go tool fgo task dev`；`fgo dev extra` 不会查找任务。
+- 内置命令优先；`build` 和 `test` 都是内置命令，如果脚本名与它们冲突，必须用 `fgo task <name>`。
+- 未知任务：`fgo task missing` 返回 1 并列出可用任务；简写 `fgo missing` 返回 2 和通用用法提示。
+- 任务一次只执行一个，不提供并行编排，也不支持从命令行向任务追加参数；参数请写进数组或字符串任务。
 
 ## 4. 与 npm 的关系
 
@@ -121,11 +122,11 @@ Go 的模块系统不会像 npm 那样自动创建 `node_modules/.bin` 并把工
 个人开发最省事：
 
 ```bash
-cd /Users/fr1g_ik/Documents/_private/fgo
+cd /path/to/fgo
 go install ./cmd/fgo
 ```
 
-确保 `$(go env GOPATH)/bin` 在 PATH 中：
+`go install` 写入 `$(go env GOBIN)`；没有设置 `GOBIN` 时写入 `$(go env GOPATH)/bin`。确保对应目录在 PATH 中：
 
 ```bash
 export PATH="$(go env GOPATH)/bin:$PATH"
@@ -149,11 +150,11 @@ go get -tool github.com/fr1g/fgo/cmd/fgo@latest
 
 # 本地开发版本
 go mod edit -require=github.com/fr1g/fgo@v0.0.0
-go mod edit -replace=github.com/fr1g/fgo=/Users/fr1g_ik/Documents/_private/fgo
+go mod edit -replace=github.com/fr1g/fgo=/path/to/fgo
 go get -tool github.com/fr1g/fgo/cmd/fgo
 
 go tool fgo task dev
-# 也可以简写
+# 只在没有额外参数时可以简写
 go tool fgo dev
 ```
 

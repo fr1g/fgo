@@ -79,7 +79,7 @@ Hello, FGO! again!
 构建摘要会输出到 stderr，例如：
 
 ```text
-generated 1 file(s), 1 wrapper package(s) in .../demo/.gengo
+generated 1 file(s), 2 wrapper package(s) in .../demo/.gengo
 ```
 
 也可以使用任务脚本：

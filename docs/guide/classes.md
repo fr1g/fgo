@@ -86,6 +86,7 @@ var _ Greeter = (*Saber)(nil)
 - 跨文件/未知基类时，构造函数接收一个 `base Base` 参数，`commandspell` 只指向直接基类。
 - `commandspell` 只允许 `commandspell.Method(...)`，不允许字段访问。
 - 方法内部通过 `self` 访问当前对象。
+- `class` 不支持泛型参数；需要泛型时使用 `type` 和普通函数。
 
 ## 重要限制：不是继承
 

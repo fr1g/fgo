@@ -43,7 +43,7 @@ var a: int, b: string
 冒号只绑定紧邻的名字：
 
 ```fgo
-var a, b: string    // 只有 b 是 string；a 需要初始化器
+var a, b: string = "a", "b"    // a 推断，b 是 string
 ```
 
 如果想给多个名字同一个类型：
@@ -125,9 +125,8 @@ const [left, right]: string = ["a", "b"]
   - `[a, b: T]`：只有 `b` 显式类型。
   - `[a: T, b: U]`：逐项类型。
   - `[a, b]: T`：整个模式共享类型。
-- `let` 解构生成短变量声明；`var` / `const` 解构生成对应声明。
 - 模式必须在一行内。
-- 支持 rest 和默认值：
+- rest 和默认值只在右侧是顶层元组列表时可用：
   ```fgo
   let [a, b = 2] = [1]
   let [head, ...tail] = [1, 2, 3]
@@ -135,7 +134,9 @@ const [left, right]: string = ["a", "b"]
   ```
   - 缺失元素且没有默认值时使用 `null`（生成 Go 的 `nil`）。
   - rest 只支持最后一个元素；无类型 rest 生成 `[]any`。
-  - const rest 不支持。
+  - rest 不能同时使用共享类型；`const` rest 不支持。
+  - 右侧是单个多返回值表达式时，不能使用 rest 或默认值（例如 `let [a, ...rest] = pair()` 会报错）。
+- 右侧是顶层元组列表时，`let` / `var` / `const` 分别生成短声明、`var` 声明和常量声明；右侧是单个多返回值表达式时，`let` / `var` 按多返回值赋值处理，`const` 不支持。带类型的模式会先声明有类型的名字，再完成绑定；例如 `let [a: int, b] = pair()` 会生成 `var a int; a, b := pair()`。
 - 暂不支持真实数组/切片变量解构、嵌套模式、对象解构。
 
 ## 4. 泛型
@@ -192,6 +193,7 @@ Box[int]
 ```
 
 - `from` 后必须跟泛型实例化。
+- `from` 是保留前缀，不能作为变量名、字段名或选择器；非泛型的 `from Foo` 不会被改写，会在 Go 编译阶段报错。
 - 类型参数和返回值中的类型参数使用 `Foo<T>`。
 - 数组仍使用后缀 `T[N]`；泛型实例化不再使用 `Foo[T]`。
 
@@ -226,11 +228,12 @@ function f(string first, last)    // 禁止
 
 规则：
 
-- 参数列表和结果列表内只能使用一种风格：全部 type-first 或全部 colon。
+- 同一个参数/结果列表内建议保持一致：全部 type-first 或全部 colon。实现按项解析，混用不会报错，但结果列表混用可能被 Go 重新解释为命名结果，应避免。
 - 每个参数/结果都必须显式带类型。
-- receiver 按单个声明处理。
+- receiver 按单个声明处理；FGO 写法是 `func (t: *T) M()` 或 `func (*T) M()`，原生 `func (t *T) M()` 会报错。
 - 函数字面量、函数类型沿用相同规则。
-- 结构体字段、`var` / `const` 不受此限制。结构体字段支持共享类型名字列表。
+- 结构体字段必须逐项重复类型；共享类型只适用于 `var` / `const` 的 `(a, b): T` 或 `[a, b]: T`。
+- 接口方法参数/结果遵循同样规则，但接口方法签名不支持 `returns` / `throws`，需要写原生 Go 结果类型。
 
 ## 7. 结构体字段
 
@@ -284,11 +287,11 @@ function parse(text: string) returns (value: int) throws err {
 
 以下部分还没有完全接入统一类型语法：
 
-- `func` / `struct` / `interface` 类型表达式作为 `var` / `const` 注解。
+- `func` / `struct` / `interface` 类型表达式作为 `var` / `const` 注解，或作为函数/方法参数、结构体字段的类型。`type F func(...)` 和 `returns func() int` 不受此限制。
 - type-first 的未知自定义类型依赖已知类型名；跨文件、class、泛型参数、点导入类型建议使用 `name: Type`。
 - 不同显式类型的多返回值 `var` 声明。
 - 旧 `[]T` / `[N]T` 在普通表达式中的统一报错。
 - 真实数组/切片变量解构。
 - 顶层元组已支持 rest 和默认值；不支持嵌套解构和对象解构。
-- 假 class 见 [CLASSES.md](CLASSES.md)。
+- 假 class 见 [假 class 语法](/guide/classes)。
 - 分组 `var` / `const`、多行单条声明、无初始化器括号名字组已支持。

@@ -2,7 +2,11 @@
 
 本文描述当前 FGO（formal Go）方言的语法与构建行为。FGO 的目标是成为 Go 的可读性更高的表层方言，不改变 Go 的运行时、类型系统和工具链语义。
 
-类型与变量声明的完整规则见 [TYPES.md](TYPES.md)。假 class 语法见 [CLASSES.md](CLASSES.md)。
+类型与变量声明的完整规则见 [类型与变量声明](/spec/types)。假 class 语法见 [假 class 语法](/guide/classes)。
+
+## 0. 命名
+
+请尽可能遵守 [C# 命名约定](https://learn.microsoft.com/zh-cn/dotnet/csharp/fundamentals/coding-style/identifier-names#naming-conventions)，除非你整个FGO都在使用原生Go块。
 
 ## 1. 文件与包
 
@@ -124,7 +128,7 @@ for (let index = 0; index < 3; index++) {
 - `while` 等价于只有条件的 `for`。
 - `for (...)` 的外层括号会移除，因此 `for (init; cond; post)` 这种 C 风格写法也可用。
 - `if (...)`、`switch (...)` 的括号由 Go 语法直接接受，不需要额外转换。
-- `while` 只在语句位置作为循环关键字处理；作为字段或方法名仍按普通标识符处理。
+- `while` 是上下文关键字：出现在语句开头时按循环关键字处理。变量名、具体方法名和选择器名可以使用 `while`；结构体字段和接口方法不要用 `while` 命名，它们当前会被当作循环关键字重写。
 
 ### 3.5 解构声明
 
@@ -147,9 +151,11 @@ const [left, right]: string = ["a", "b"]
   - `[a, b: T]`：只有 `b` 显式类型。
   - `[a: T, b: U]`：逐项类型。
   - `[a, b]: T`：整个模式共享类型。
-- `let` 解构生成短变量声明；`var` / `const` 解构生成对应声明。
+- 右侧是顶层元组列表时：`let` 生成短变量声明，`var` 生成 `var` 声明，`const` 生成常量声明。
+- 右侧是单个多返回值表达式时：`let` / `var` 支持，`const` 不支持；带类型的模式会先声明有类型的名字，再完成绑定。`var` 在未给全部名字显式类型时会生成短变量声明 `a, b := f()`。
 - 模式必须在一行内。
-- 暂不支持真实数组/切片变量解构、嵌套模式、默认值和 rest。
+- rest 和默认值只支持右侧是顶层元组列表的情况；rest 必须是最后一项，不能和共享类型同时使用，`const` rest 不支持。
+- 暂不支持真实数组/切片变量解构、嵌套模式和对象解构。
 
 ### 3.6 `catch` 错误处理
 
@@ -221,7 +227,7 @@ if numberErr != nil {
 
 原样块里仍然可以使用原始 Go 名称。为了支持这一点，包含原样块的 `.fgo` 文件在生成 Go 时会：
 
-- 为被 wrapper 覆盖的标准库包保留原版 import；
+- 为被 wrapper 覆盖的包保留原版 import；
 - 同时保留 FGO 使用的 wrapper import 和内部别名。
 
 例如：
@@ -322,7 +328,7 @@ func notify() void {
 - 支持普通函数、方法、函数字面量、函数类型和泛型函数。
 - 原生 Go 返回值语法继续可用；`func f() (int, error)`、`func f() error` 等不会被改写。
 - 接口方法签名里的 `returns` 当前不支持。
-- 带命名的返回值与 `throws` 混用会生成混合命名/未命名结果，Go 编译器会报错；`throws` 场景请使用未命名类型。
+- 返回值全部命名时会自动补 `_ error` 或命名 error；部分命名、部分未命名会生成混合列表，FGO 预处理阶段会报错。`throws` 场景要么全部命名，要么全部写类型。
 - `void`、`throws`、`returns` 在返回值位置是上下文关键字。若要在返回值位置使用同名类型，请加括号，例如 `returns (void)`。
 - `catch` 适用于返回 `(value, error)` 的函数；只返回 error 的函数请直接使用普通 `if`。
 
@@ -473,7 +479,7 @@ defer func() {
 
 ## 6. 标准库限定符与成员名
 
-FGO 通过 `itsmygo` 对照表生成标准库 wrapper 包。源码可以混用 Go 原名和 FGO 新名：
+FGO 通过 `itsmygo` 对照表生成 wrapper 包。源码可以混用 Go 原名和 FGO 新名：
 
 ```fgo
 import (
@@ -521,28 +527,31 @@ import {
 ```
 
 - `Format`、`String` 是 FGO 包名，通过 itsmygo 解析。
-- `@"strconv"` 是原生 Go import path，直接使用，不经过名称解析。
+- `@"strconv"` 是原生 Go import path，直接使用，不经过名称解析；也可以直接写 `"strconv"`，`@` 只是显式标记。
 - 两种形式可以混在同一个块里。
 
-解析时通过 itsmygo 的当前有效表把 `Format` 解析为 `fmt`、`String` 解析为 `strings`，再生成普通 Go import。最终 import path 仍然是原始路径：
+解析时通过 itsmygo 的当前有效表把 `Format` 解析为 `fmt`、`String` 解析为 `strings`；转译阶段再把源码 import 改写成生成的 wrapper 路径，例如：
 
 ```go
-import ("fmt"; "strings")
+import (
+    fgo_fmt     "example.com/app/fgo_std/fmt"
+    fgo_strings "example.com/app/fgo_std/strings"
+)
 ```
+
+原始路径只出现在源码和解析结果中，生成代码使用 wrapper 路径。
 
 规则：
 
-- 列表里写 FGO 包名，不写路径。
+- 裸名字写 FGO 包名；原生路径写成字符串。
 - 通过当前 itsmygo registry 反向解析；项目覆盖表也会生效。
 - 未知 FGO 包名报错。
-- 两个包拥有相同 FGO 包名时报歧义。
+- FGO 包名必须在所有表中全局唯一；重复时连别名也无法解决，只能修改对照表。
 - 去重后每个真实 import path 只生成一次。
-- raw block 仍然可以使用原版包名；生成文件会按需保留原版 import。
-
+- 原始 Go 包名冲突（例如 `math/rand` 与 `crypto/rand`）可以用显式别名或 FGO 包名区分；含原样块的文件必须至少给一个 import 加显式别名。
 - 源码 import 路径使用原始 Go import path。
 - `import . "fmt"` 和 `import _ "fmt"` 保持原样，不做改名；点导入下的未限定名字不会应用对照表。
-- 不要直接 import `.gengo/fgo_std/...` 路径。
-- 同一个文件里两个包不能拥有相同的接受限定符。
+- 不要直接 import `<module>/fgo_std/...` 路径。
 
 ### 6.2 命名原则
 
@@ -555,7 +564,7 @@ import ("fmt"; "strings")
 
 - `strconv.Atoi` -> `Text.ToInteger`，而不是 `Text.ParseInt`，因为 `ParseInt` 已存在且正式。
 - `strconv.Itoa` -> `Text.ToString`，而不是 `FormatInt`。
-- `fmt.Sprintf` -> `Format.FormatText`，而不是 `Format.FormatString`，因为 Go 1.27 已有 `fmt.FormatString`。
+- `fmt.Sprintf` -> `Format.FormatText`，而不是 `Format.FormatString`，因为较新的 Go 已经提供 `fmt.FormatString`。
 - `strconv.ParseInt`、`strconv.FormatInt`、`fmt.FormatString`、`os.RemoveAll` 等保持原名。
 
 ## 7. 构建模型
@@ -563,12 +572,12 @@ import ("fmt"; "strings")
 `fgo build` / `fgo run` / `fgo test` / `fgo transpile` 都会重新生成项目根 `.gengo/`：
 
 1. 复制项目树；`.fgo` 文件不直接复制。
-2. 跳过 `.gengo`、`.git`、隐藏目录、下划线开头目录、嵌套模块。
+2. 跳过 `.gengo`、`.git` 等隐藏目录、下划线开头目录和嵌套模块。
 3. 复制并修正 `go.mod`、`go.sum`：相对路径 `replace` 改为绝对路径。
 4. 为每个 `.fgo` 生成 Go 文件：
    - 普通文件：`foo.fgo` -> `foo_fgo.go`；
    - 测试文件：`foo_test.fgo` -> `foo_fgo_test.go`（保持 `_test.go` 语义）。
-5. 为用到的标准库包生成 wrapper：
+5. 为带有 itsmygo 表的包生成 wrapper（内置表覆盖常见标准库，项目表可覆盖或新增）：
    - `.gengo/fgo_std/<import path>/wrap.go`。
 6. 写入 `.fgo_shadow` 标记，替换旧 `.gengo`。
 7. 在 `.gengo` 镜像的调用目录中执行 `go build` / `go test`；`fgo run` 先 build 到临时二进制，再在用户调用目录执行。
@@ -597,7 +606,7 @@ example.com/app/fgo_std/fmt
 example.com/app/fgo_std/net/http
 ```
 
-`fgo_std` 是保留的顶层目录名；源项目不能有同名顶层包。
+`fgo_std` 是保留的顶层目录名；源项目根目录不能有任何名为 `fgo_std` 的条目（大小写不敏感，文件和目录都算）。
 
 ### 7.3 构建约束
 
@@ -620,6 +629,7 @@ package main
 - `:=` 错误会提示使用 `let`。
 - `let` 格式错误会指出 token 位置。
 - 未知的包级成员会给出 `package X has no FGO member "Y"`。
+- 普通错误输出到 stderr 并以 1 退出；用法错误和未知命令以 2 退出；`fgo run` 透传程序退出码，信号退出映射为 130。
 - 生成失败不会留下半成品 `.gengo`。
 - 只会删除带 `.fgo_shadow` 标记的 `.gengo`。
 
@@ -627,14 +637,15 @@ package main
 
 - `catch` 只支持紧随单变量 `let` 的形式，不支持初始化语句中的 let。
 - 接口方法签名中的 `returns` 暂不支持。
-- `returns` 的类型列表中，带命名返回值与 `throws` 混用会由 Go 编译器报错。
+- `returns` 的类型列表中，部分命名、部分未命名会由 FGO 预处理报错；全部命名的列表会自动补 `_ error`。
 - 单返回值不写括号时，`void`/`throws` 作为普通类型名需要加括号。
 - 只重命名包级函数、类型、常量、变量；类型方法名保持 Go 原名。
 - 泛型函数支持；泛型类型别名暂不支持。
-- 只对标准库生成 wrapper；用户自定义包表暂不支持。
+- 内置 itsmygo 表只覆盖标准库；项目表可以覆盖内置规则，也可以为能被 `go list` 解析的自定义包新增表。
+- `from` 是保留前缀，不能作为变量名、字段名或选择器；结构体字段和接口方法也不要用 `while` 命名。
 - 点导入不做改名。
 - `go.work` 在影子构建中关闭。
 - 可变包级变量在 wrapper 中是快照。
 - 不支持嵌套模块；遇到会跳过并警告。
 - 原样块内容由用户保证为合法 Go。
-- linter、语法高亮、LSP、formatter 暂不实现。
+- fgo 工具链暂不提供 linter、LSP、formatter；文档站的高亮和 Playground 是独立的前端功能。

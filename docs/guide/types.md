@@ -16,7 +16,7 @@ var items: string/[] = string/[]{"a", "b"}
 
 - `T[]` 和 `T/[]` 都是切片，`/` 是显式标记。
 - `T[N]` 是固定数组。
-- 数组长度当前支持数字和 `...`。
+- 数组长度支持整数字面量、常量标识符（如 `int[Size]`）和 `...`。
 - 旧 `[]T`/`[N]T` 在已接入类型解析的位置报错；表达式位置仍可能接受，见限制页。
 
 ## var / const
@@ -27,7 +27,7 @@ var int count = 2
 const answer: int = 42
 
 var first: string, last: string = "a", "b"
-var int x, y = 3, 4
+var int x, int y = 3, 4
 ```
 
 - type-first 与 colon 不能在同一行混用。
@@ -92,8 +92,8 @@ function parse(string text, int base) returns (int value) throws err
 
 - 参数/结果逐项显式类型。
 - 不允许 `Type first, last`。
-- 同一个参数/结果列表内风格一致。
-- receiver 按单个声明处理。
+- 同一个参数/结果列表内建议保持一致；实现按项解析，混用不会报错，但结果列表混用可能被 Go 重新解释为命名结果。
+- receiver 按单个声明处理，写成 `func (t: *T) M()` 或 `func (*T) M()`；原生 `func (t *T) M()` 会报错。
 - 函数字面量、函数类型同样处理。
 
 ## 结构体字段
@@ -129,8 +129,7 @@ type Reader interface {
 }
 ```
 
-接口方法参数/结果遵循函数规则。
-
+接口方法参数/结果遵循函数规则，但接口方法签名不支持 `returns` / `throws`，需要写原生 Go 结果类型（如上面的 `(...)` 和 `Close() error`）。
 ## 泛型
 
 定义：
@@ -168,16 +167,17 @@ type Holder<T: (Box<int>)> struct{}
 
 无括号 `>>` 会报错，提示加括号。
 
+`from` 是保留前缀，不能作为变量名、字段名或选择器。
+
 ## returns
 
 ```fgo
 function parse(text: string) returns (
     value: int,
-    err: error,
 ) throws
 ```
 
-多行结果列表逐项规范化，保持行数。
+多行结果列表逐项规范化，保持行数。正常返回值与 `throws` 追加的 error 是两组结果，不要把 error 同时写在普通返回值和 `throws` 里。
 
 ## null
 

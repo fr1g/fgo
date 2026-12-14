@@ -4,7 +4,7 @@
 
 它解决两个问题：
 
-1. 给标准库包和成员指定 FGO 限定符/成员名。
+1. 给包和成员指定 FGO 限定符/成员名。
 2. 用一个可模块化、可覆盖、可校验的目录结构维护这些规则。
 
 ## 1. 方向
@@ -47,7 +47,7 @@ Itoa = ToString
 - 空行忽略。
 - 支持 CRLF。
 - 换行敏感：不支持续行；一行出现多个规则是错误。
-- 同一文件内重复左侧/右侧且映射不同会报错；相同映射去重。
+- 同一文件内重复左侧且映射不同会报错；相同映射不会重复生效。
 
 ### 2.2 包重命名
 
@@ -61,7 +61,7 @@ strconv = Text
 
 判断方式：裸规则的左侧等于该包真实 Go 包名（来自 `go/types`）时，它是一条包重命名规则。
 
-这能正确处理 import 路径与包名不一致的情况，例如 `math/rand/v2` 的包名是 `rand`。
+规则按真实 Go 包名匹配，因此也能处理 import 路径与包名不一致的包；例如若为 `math/rand/v2` 建表，包规则应写 `rand = ...`。
 
 ### 2.3 成员重命名
 
@@ -86,7 +86,7 @@ fmt.Println = Format.PrintLine
 
 ### 2.4 全局规则
 
-`core.itsmygo` 是全局规则文件，只能写 `*.Member = *.Member`：
+只有表目录顶层的 `core.itsmygo` 是全局规则文件，只能写 `*.Member = *.Member`。嵌套的 `net/core.itsmygo` 是普通包表。
 
 ```text
 *.Println = *.PrintLine
@@ -94,7 +94,7 @@ fmt.Println = Format.PrintLine
 *.Errorf = *.ErrorFormat
 ```
 
-这些规则对所有被 wrapper 覆盖的标准库包生效；包内没有对应符号时跳过。
+这些规则对所有被 wrapper 覆盖的包生效；包内没有对应符号时跳过。包表里也可以写 `*.Member = *.Member`，但它只作用于该表对应的包。
 
 ## 3. 目录对应
 
@@ -123,7 +123,14 @@ internal/itsmygo/builtin/path/filepath.itsmygo
 1. 内置表（priority 0）。
 2. 项目表（priority 1）。
 
-同名 import path 的表会合并；同一左侧或同一右侧冲突时，项目规则优先。最终仍要做唯一性校验。
+同名 import path 的表会合并，优先级从低到高是：
+
+1. 内置 `core.itsmygo` 全局规则。
+2. 项目 `core.itsmygo` 全局规则。
+3. 内置包表规则。
+4. 项目包表规则。
+
+包表规则总是优先于全局规则；要覆盖某个包的成员，写在该包自己的表里，而不是只改 `core.itsmygo`。同一左侧的冲突按优先级选择；不同左侧映射到同一最终名字时不会被优先级解决，而是直接报唯一性错误。
 
 `--itsmygo <dir>` 可以把项目覆盖表目录指到别处。
 
@@ -147,9 +154,24 @@ Atoi = ParseInt
 
 会报错，因为 `strconv.ParseInt` 已存在且正式；最终名字 `ParseInt` 会同时属于两个符号。
 
+### 3.2 自定义包表
+
+表路径同样镜像 import path。项目内包也可以建表：
+
+```text
+<项目根>/itsmygo/example.com/app/lib.itsmygo
+```
+
+```text
+mylib = MyLib
+Greet = SayHello
+```
+
+前提是 `go list` 能解析该 import path。构建时会生成 `.gengo/fgo_std/example.com/app/lib/wrap.go`，`MyLib.SayHello` 即可在 FGO 源码中使用。
+
 ## 4. 当前内置覆盖
 
-首版覆盖 25 个高频标准库包。`strings -> String`、`strconv -> Text` 是临时映射，后续只改表即可调整。
+内置表覆盖 25 个高频标准库包。`strings -> String`、`strconv -> Text` 是临时映射，后续只改表即可调整。
 
 | Go import path | FGO 限定符 |
 |---|---|
@@ -266,7 +288,7 @@ Getpid = GetProcessId
 | `Sprintf = FormatString` 与 `fmt.FormatString` 冲突 | 保留 `FormatString`；`Sprintf = FormatText` |
 | 改名后与同包未改名符号重名 | 最终名字唯一性校验报错；改非正式名 |
 | 两条规则映射到同一新名 | 唯一性校验报错 |
-| 同文件两个包接受同一限定符 | 转译时报错，要求改用别名或不同包名 |
+| 两个包接受同一 FGO 限定符 | 转译时报错；别名无法解决，必须修改对照表使限定符唯一 |
 
 `fgo explain` 可以查询任意规则：
 
@@ -290,28 +312,31 @@ Text.Atoi was renamed to Text.ToInteger
 
 ## 6. Wrapper 如何消费表
 
-- 对每个被 import 的标准库包，读取合并后的表。
+- 对每个被 import 且带有 itsmygo 表的包，读取合并后的表；没有表的包保持原生 import。
 - 读取真实 Go 包导出符号（`go/types`）。
 - 对每个导出符号计算最终 FGO 名：有规则用右侧，无规则用原名。
 - 生成 `.gengo/fgo_std/<import path>/wrap.go`：
   - 非泛型函数：`var NewName = src.OrigName`。
   - 泛型函数：生成带类型参数的转发函数。
-  - 类型：别名。
-  - 常量、变量：重新声明。
+  - 类型：别名；泛型类型目前跳过并给出警告。
+  - 常量、变量：重新声明；包级变量是快照，改写 wrapper 变量不会反向影响原变量。
 - wrapper 内部 import 原始包，使用 `src` 别名。
 
 转译器再把源码中的 import 路径改为 wrapper 路径，并给 wrapper 一个内部别名（如 `fgo_fmt`），避免与源码标识符冲突。
 
 ## 7. 校验
 
-构建前会校验：
+校验分两层：表语法在加载时检查，任何语法错误都会阻止构建；符号存在性和最终名字只在相关包被 plan 时检查。由于 FGO 包名导入会把所有表都 plan 一遍，一个符号错误或重名的表会导致所有裸名字导入失败；只使用原生 import 时，未被 plan 的表不会因符号问题阻止构建。
+
+具体校验项：
 
 - 具名规则左侧必须是包的真实导出成员。
 - FGO 成员名必须是导出标识符。
-- 包限定符必须是合法 Go 标识符，不能是关键字、`main`、`init`。
+- 包限定符必须是合法 Go 标识符，不能是关键字、`_`、`main`、`init`。
 - 每个包的最终 FGO 名唯一。
 - 方法规则、非法通配符、空规则、重复 `=` 都会报错。
-- 非标准库包表当前不支持。
+
+内置表只覆盖标准库；项目表可以为能被 `go list` 解析的自定义包新增表，生成同样的 wrapper。
 
 ## 8. 扩展建议
 

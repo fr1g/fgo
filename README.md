@@ -7,12 +7,12 @@ FGO 是一套可读性更高的 Go 语言方言与工具链，当前版本聚焦
 
 FGO 源文件使用 `.fgo` 扩展名。构建时，FGO 会在项目根生成 `.gengo/` 影子模块：其中包含转译后的 Go 文件、标准库 wrapper 包，以及项目自身文件的镜像。最终由 Go 工具链编译运行。
 
-当前不实现 linter、语法高亮、LSP、formatter 和编辑器插件。
+fgo 工具链当前不实现 linter、LSP、formatter 和编辑器插件；文档站提供独立的语法高亮与 Playground。
 
 ## 环境
 
 - Go 1.24+，当前验证环境为 Go 1.27.4。
-- 只依赖 Go 标准库。
+- 只依赖 Go 标准库；所有命令都要求 `go` 在 `PATH` 中，包括 `init`、`version` 和任务列表。
 
 ## 构建与安装
 
@@ -78,7 +78,7 @@ function main() {
 Hello, FGO!
 ```
 
-`fgo.json` 默认提供 `dev`、`build`、`test` 三个任务，详见 [docs/TASKS.md](docs/TASKS.md)。
+`fgo.json` 默认提供 `dev`、`build`、`test` 三个任务，详见 [docs/spec/tasks.md](docs/spec/tasks.md)。
 
 ## FGO 语法
 
@@ -258,13 +258,13 @@ fgo version                      版本信息
 GOFLAGS=-race fgo run .
 ```
 
-`fgo build -o path` 中的 `path` 会相对调用者目录解析。未指定 `-o` 时，`go build` 的默认产物位于 `.gengo` 对应包目录下。
+`fgo build -o path` 中的 `path` 会相对调用者目录解析。未指定 `-o` 时，`go build` 的默认产物落在 `.gengo` 中调用目录的镜像目录；日常产出二进制建议用 `fgo task build` 或显式 `-o`。
 
-构建摘要与 warning 输出到 stderr，`fgo run` 的 stdout 只保留被运行程序的输出。
+构建摘要与 warning 输出到 stderr；`fgo -v run` 会在 stdout 额外打印 `prepared ...` 信息。
 
 ## 原生任务脚本（不依赖 npm）
 
-项目根目录的 `fgo.json` 可以定义任务：
+`fgo.json` 可以定义任务；`fgo task` 会从当前目录向上查找，通常放在项目根：
 
 ```json
 {
@@ -280,15 +280,15 @@ GOFLAGS=-race fgo run .
 ```bash
 fgo task          # 列出任务
 fgo task dev      # 显式执行 dev
-fgo dev           # 未与内置命令重名时可以直接执行
+fgo dev           # 无额外参数且未与内置命令重名时可以直接执行
 fgo task build    # 执行 build
 ```
 
-内置命令优先。例如 `build` 已存在，`fgo build` 永远走内置构建；要执行同名的自定义任务，用 `fgo task build`。
+内置命令优先。例如 `build` 和 `test` 已存在，`fgo build` / `fgo test` 永远走内置命令；要执行同名的自定义任务，用 `fgo task build` / `fgo task test`。
 
-- 数组任务直接作为 FGO 子命令参数执行，不需要 `fgo` 在 `PATH` 中。
+- 数组任务直接作为 FGO 子命令参数执行，不需要 `fgo` 在 `PATH` 中；但会切换到 `fgo.json` 目录，因此该目录或祖先目录需要有 `go.mod`。
 - 字符串任务通过平台 shell 执行，适合外部命令。
-- 任务以 `fgo.json` 所在目录为工作目录。
+- 任务以 `fgo.json` 所在目录为工作目录；`fgo task` 只接受一个任务名，不能从命令行追加参数。
 - `fgo init` 会自动生成 `dev`、`build`、`test` 任务，并忽略 `.gengo/` 与 `/app`。
 - 当前 `dev` 只是一次性运行，不做 watch，也不做 HMR。
 
@@ -303,7 +303,7 @@ fgo task build    # 执行 build
 }
 ```
 
-详见 [docs/TASKS.md](docs/TASKS.md)。如果想在项目里直接运行 `fgo`，可参考其中的“在项目里运行 fgo”：全局 `go install`，或使用 Go 1.24+ 的 `go tool` + `tool` 指令。
+详见 [docs/spec/tasks.md](docs/spec/tasks.md)。如果想在项目里直接运行 `fgo`，可参考其中的“在项目里运行 fgo”：全局 `go install`，或使用 Go 1.24+ 的 `go tool` + `tool` 指令。
 
 ## 类型语法
 
@@ -363,7 +363,7 @@ FGO 使用 `null`，生成 Go 时转译为 `nil`。
 function parse(text: string, base: int) returns (value: int) throws err
 ```
 
-完整规则见 [docs/TYPES.md](docs/TYPES.md)。假 class 语法见 [docs/CLASSES.md](docs/CLASSES.md)。
+完整规则见 [docs/spec/types.md](docs/spec/types.md)。假 class 语法见 [docs/guide/classes.md](docs/guide/classes.md)。
 
 ```fgo
 class Saber servantof Go realize Greeter {
@@ -397,7 +397,7 @@ Itoa = ToString
 
 命名冲突按语义处理：已符合 formal 要求的名字不重命名。例如 `strconv.ParseInt`、`strconv.FormatInt`、`fmt.FormatString`、`os.RemoveAll` 都保留原名；`Atoi` 改用 `ToInteger`，`Itoa` 改用 `ToString`。
 
-详细规则见 [docs/ITSMYGO.md](docs/ITSMYGO.md)。
+详细规则见 [docs/spec/itsmygo.md](docs/spec/itsmygo.md)。
 
 ## 命名映射（首版摘要）
 
@@ -431,7 +431,7 @@ Itoa = ToString
 
 `strings -> String`、`strconv -> Text` 是首版临时映射，后续只改表即可调整。命名冲突按语义处理：例如 `Atoi` 使用 `ToInteger` 而不是 `ParseInt`，因为 `strconv.ParseInt` 是已存在的正式 API，必须保留。
 
-`fmt`、`strconv`、`os` 还有成员级改名，完整内容见内置表或 [docs/ITSMYGO.md](docs/ITSMYGO.md)。
+`fmt`、`strconv`、`os` 还有成员级改名，完整内容见内置表或 [docs/spec/itsmygo.md](docs/spec/itsmygo.md)。
 
 ## 查询规则
 
@@ -461,19 +461,19 @@ fgo explain Text.ParseInt
 1. 把项目树复制到临时影子目录。
 2. 复制并修正 `go.mod`、`go.sum`；相对 `replace` 路径改为绝对路径。
 3. 为每个 `.fgo` 生成 Go 文件，注入 `//line` 指回源文件。
-4. 为使用到的标准库包生成 wrapper 包到 `fgo_std/<import path>/wrap.go`。
+4. 为带有 itsmygo 表的包生成 wrapper 包到 `fgo_std/<import path>/wrap.go`；没有表的包保持原生 import。
 5. 在 `.gengo` 内执行 `go build` / `go test`；`fgo run` 使用 build + exec，保证程序工作目录正确。
 6. 用 `.fgo_shadow` 标记该目录可安全删除。
 
 `.gengo` 是构建产物，不要手改，也不要提交。`fgo init` 会自动把 `.gengo/` 加入 `.gitignore`。
 
-`fgo_std` 是 `.gengo` 的保留顶层目录；源项目不能有同名顶层包。
+`fgo_std` 是 `.gengo` 的保留顶层目录；源项目根目录不能有任何名为 `fgo_std` 的条目（大小写不敏感）。
 
 ## 当前限制
 
 - 类型方法名不重命名；包级符号可以。
 - 泛型函数通过转发 wrapper 支持；泛型类型别名暂不支持。
-- 只支持标准库表的 wrapper；项目自定义包表暂不支持。
+- 内置表只覆盖标准库；项目表可以覆盖内置规则，也可以为能被 `go list` 解析的自定义包新增表。
 - 点导入（`.`）不做成员改名；空导入和点导入保持原 import path。
 - `go.work` 在影子构建中被关闭（`GOWORK=off`）。
 - `.fgo` 文件名级构建约束不保留；请用 `//go:build` 原样块。
@@ -499,7 +499,7 @@ npm run docs:build
 npm run docs:preview
 ```
 
-站点入口：`docs/index.md`；配置：`docs/.vitepress/config.mts`。
+站点入口：`docs/index.md`；配置：`docs/.vitepress/config.mts`。指南位于 `docs/guide/`，规范位于 `docs/spec/`。
 
 ## 研究记录
 
@@ -525,13 +525,12 @@ internal/gotool/         go 命令与 build+exec
 examples/hello/          示例项目
 demo/                    最小 go tool 示例
 examples/formal/         类型语法综合示例
-docs/FGO.md              方言规范
-docs/TYPES.md            类型与变量声明规范
+docs/index.md            文档站首页
+docs/guide/              指南：入门、语法、示例
+docs/spec/               规范：方言、类型、itsmygo、任务脚本
+docs/playground.md       Playground 页面
 docs/.vitepress/         VitePress 文档站配置
-docs/guide/              文档站指南页面
 atlas/                   文档高亮与补全研究
-docs/ITSMYGO.md          对照表规范
-docs/TASKS.md            原生任务脚本规范
 ```
 
 ## 测试

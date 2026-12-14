@@ -75,6 +75,11 @@ markdown: {
   - `atlas/fgo-completion.mjs`
   - `docs/.vitepress/theme/components/FgoPlayground.vue`
   - `docs/playground.md`
+- VS Code：`atlas/vscode/` 提供最小扩展：
+  - TextMate 高亮
+  - 关键字、变量、符号、包名/成员补全
+  - 大小写不敏感匹配
+  - 不做 IntelliSense/LSP
 
 ## 已验证原型
 

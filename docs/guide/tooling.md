@@ -7,7 +7,7 @@ import "fmt"
 import "net/http"
 ```
 
-真实 Go import path 继续可用。
+真实 Go import path 继续可用。没有 itsmygo 表的包会保持原生 import，不生成 wrapper。
 
 ## FGO 包名 import
 
@@ -19,79 +19,88 @@ import {
 }
 ```
 
-- 裸名字通过 itsmygo 解析为真实路径。
-- `@"path"` 是原生导入路径，直接使用。
-- 两种形式可以混用。
-- 未知 FGO 名、同名歧义会报错。
-- 最终 import 路径仍是 `fmt`、`strings`、`strconv`。
+- 裸名字通过 itsmygo 当前有效表解析为真实路径。
+- `@"path"` 是显式原生路径；直接写 `"path"` 也可以。
+- 两种形式可以混用，重复路径会去重。
+- FGO 包名必须在所有表中全局唯一；重复时连 import 别名也无法解决，只能修改对照表。
+- 原始 Go 包名冲突（例如 `math/rand` 与 `crypto/rand`）可以用别名或 FGO 包名区分；含原样块的文件必须至少给一个 import 加显式别名。
+- 未知 FGO 名会报错。裸名字解析会检查全部已加载的表，因此一个损坏或重名的表会影响所有 FGO 包名导入。
+
+## 生成代码中的 import
+
+源码里的 `Format`、`"strconv"` 等先解析成 `fmt`、`strconv`，随后转译器把它们改写成生成的 wrapper：
+
+```go
+import (
+    fgo_fmt     "example.com/app/fgo_std/fmt"
+    fgo_strconv "example.com/app/fgo_std/strconv"
+)
+```
+
+原始路径只出现在源码和解析阶段。含 `@` 原样块的文件还会保留原始 import，供原样块里的 Go 代码使用。不要手动 import `<module>/fgo_std/...`。
 
 ## .gengo 影子模块
 
-`fgo run/build/test/transpile` 会：
+`fgo build` / `run` / `test` / `transpile` 都会重新生成项目根 `.gengo/`：
 
-1. 复制项目到 `.gengo/`。
-2. 把 `.fgo` 生成 Go 文件。
-3. 为用到的标准库包生成 `fgo_std/...` wrapper。
-4. 在影子模块中调用 Go 工具链。
+1. 复制项目树；`.fgo` 文件不直接复制。
+2. 跳过硬编码目录：`.gengo` 等隐藏目录、下划线开头目录、嵌套模块。
+3. 复制 `go.mod`、`go.sum`，把本地 `replace` 的相对路径改成绝对路径。
+4. 为每个 `.fgo` 生成 Go 文件：`foo.fgo` → `foo_fgo.go`，`foo_test.fgo` → `foo_fgo_test.go`。
+5. 为带有 itsmygo 表的包生成 wrapper：`.gengo/fgo_std/<import path>/wrap.go`。
+6. 写入 `.fgo_shadow` 标记，用临时目录原子替换旧 `.gengo`。
+7. `build` / `run` / `test` 在影子模块中调用 Go 工具链；`transpile` 只生成，不构建。
 
-`.gengo/` 是临时生成物，可删除；默认忽略。
+补充：
 
-## go tool
+- 影子模块路径与原项目一致，构建时使用 `GOWORK=off`。
+- 源项目根目录不能有任何名为 `fgo_std` 的条目（大小写不敏感）。
+- 构建会跳过 `.gengo/`；`fgo init` 会把它加入 `.gitignore`，手工项目需要自行添加。
+- `fgo clean` 只删除带 `.fgo_shadow` 标记的 `.gengo`，不会删除手工创建的目录。
+- wrapper 中的包级变量是快照；泛型类型别名会跳过并给出警告。
 
-Go 1.24+ 可以声明项目工具：
+## 命令
 
-```text
-require github.com/fr1g/fgo v0.0.0
-replace github.com/fr1g/fgo => /path/to/fgo
-tool github.com/fr1g/fgo/cmd/fgo
-```
-
-```bash
-go tool fgo run .
-```
-
-工具二进制在 Go 构建缓存中，不写进项目。
-
-## 全局安装
+全局参数必须写在子命令之前：
 
 ```bash
-cd /path/to/fgo
-go install ./cmd/fgo
-export PATH="$(go env GOPATH)/bin:$PATH"
+fgo [--root dir] [--itsmygo dir] [--gengo dir] [-v] <command> [args]
 ```
 
-之后：
+| 命令 | 行为 |
+|---|---|
+| `fgo init [dir] [--module path]` | 创建 `go.mod`、`main.fgo`、`fgo.json`、`.gitignore` |
+| `fgo build [go build args]` | 生成 `.gengo` 并执行 `go build` |
+| `fgo run [pkg] [-- program args]` | 生成、构建并运行一个包；只接受一个包参数 |
+| `fgo test [go test args]` | 生成 `.gengo` 并执行 `go test` |
+| `fgo transpile` | 只生成 `.gengo`，不接受参数 |
+| `fgo task [name]` | 列出或执行 `fgo.json` 任务 |
+| `<task>` | 无额外参数时，非内置任务名的简写 |
+| `fgo explain <Qualifier.Member>` | 查询 itsmygo 规则 |
+| `fgo clean` | 删除带标记的 `.gengo` |
+| `fgo version` | 打印版本和表数量 |
 
-```bash
-fgo run .
-```
+构建与运行细节：
 
-::: warning
-`.gengo` 是临时影子模块；不要手改生成文件，也不要提交它。
-:::
+- `fgo build -o path` 的 `-o` 相对调用目录解析；默认产物在 `.gengo` 中调用目录的镜像目录里，因此日常产出二进制建议用 `fgo task build` 或显式 `-o`。
+- `fgo run` 在调用目录执行程序，程序参数放在 `--` 之后；程序退出码会透传（信号退出映射为 130）。
+- `fgo test` 的参数直接传给 `go test`。
+- `--root` 要求该目录直接包含 `go.mod`，不会向上查找；`build` / `run` / `test` 仍要求当前目录位于项目根内。
+- 所有命令都要求 `go` 在 `PATH` 中，包括 `init`、`version` 和任务列表。
+
+## go tool 与全局安装
+
+两种安装方式见 [快速开始](/guide/getting-started)。使用 `go tool` 时，命令统一写成 `go tool fgo ...`；使用全局安装时写 `fgo ...`。
 
 ## 任务脚本
 
-`fgo.json`：
-
-```json
-{
-  "scripts": {
-    "dev": ["run", "."],
-    "build": ["build", "-o", "./app", "."],
-    "test": ["test", "./..."]
-  }
-}
-```
+任务定义在 `fgo.json`，从当前目录向上查找。数组任务作为 FGO 子命令执行，字符串任务通过平台 shell 执行，工作目录是 `fgo.json` 所在目录。
 
 ```bash
 fgo task
 fgo task dev
-fgo dev
-fgo task build
+fgo dev          # 仅无额外参数时可用
+fgo task build   # 内置命令优先，自定义 build 任务必须显式写 task
 ```
 
-- 数组任务作为 FGO 子命令执行。
-- 字符串任务通过 shell 执行。
-- 以 `fgo.json` 所在目录为工作目录。
-- 当前没有 watch/HMR；`dev` 是一次性运行。
+任务不接受额外的命令行参数透传；参数请写进数组或字符串任务定义。完整格式、环境变量和退出码见 [任务脚本规范](/spec/tasks)。

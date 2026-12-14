@@ -43,6 +43,7 @@
 - [shiki/test.mjs](shiki/test.mjs)：运行 include 试验。
 - [shiki/merge-test.mjs](shiki/merge-test.mjs)：可工作的“克隆 Go grammar + FGO 关键字前置”原型。
 - [completion/README.md](completion/README.md)：补全路线与建议。
+- [vscode](vscode)：最小可用的 VS Code 扩展。
 
 ## 快速运行原型
 

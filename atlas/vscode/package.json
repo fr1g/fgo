@@ -1,0 +1,49 @@
+{
+  "name": "fgo-language",
+  "displayName": "FGO",
+  "description": "FGO language support: highlighting and basic completion",
+  "version": "0.0.1",
+  "publisher": "fgo",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "fgo",
+    "go",
+    "language"
+  ],
+  "activationEvents": [
+    "onLanguage:fgo"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "fgo",
+        "aliases": [
+          "FGO",
+          "fgo"
+        ],
+        "extensions": [
+          ".fgo"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "fgo",
+        "scopeName": "source.fgo",
+        "path": "./syntaxes/fgo.tmLanguage.json"
+      }
+    ]
+  },
+  "scripts": {
+    "check": "node --check extension.js && node --check completion.js",
+    "package": "vsce package",
+    "test": "node --test test-completion.js"
+  }
+}
