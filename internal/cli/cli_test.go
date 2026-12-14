@@ -411,7 +411,7 @@ import (
 )
 
 function parse(text: string) returns int throwable {
-    return Text.ToInteger(text)
+    return from Text.ToInteger(text)
 }
 
 function pair() returns (int, string) {
@@ -518,6 +518,44 @@ func TestRawOnlyOriginalImport(t *testing.T) {
 		t.Fatalf("fgo run exited %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
 	if !strings.Contains(stdout, "raw only") {
+		t.Fatalf("unexpected output:\n%s", stdout)
+	}
+}
+
+/// Agent:::TestThrowsReturnAutoNilEndToEnd compile auto nil and explicit error returns
+func TestThrowsReturnAutoNilEndToEnd(t *testing.T) {
+	withTempProject(t, map[string]string{
+		"go.mod": "module example.com/returnnil\n\ngo 1.27\n",
+		"main.fgo": `package main
+
+import "fmt"
+
+function get() returns (value: string) throws err {
+    return "value-ok"
+}
+
+function fail() returns (value: string) throws err {
+    return "fallback", Format.ErrorFormat("boom")
+}
+
+function main() {
+    let value = get()
+    catch value as err {
+        panic(err)
+    }
+    Format.PrintLine(value)
+    let bad = fail()
+    catch bad as badErr {
+        Format.PrintLine("caught:", badErr, bad)
+    }
+}
+`,
+	})
+	code, stdout, stderr := runCli(t, "run", ".")
+	if code != 0 {
+		t.Fatalf("fgo run exited %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	if !strings.Contains(stdout, "value-ok") || !strings.Contains(stdout, "caught: boom fallback") {
 		t.Fatalf("unexpected output:\n%s", stdout)
 	}
 }

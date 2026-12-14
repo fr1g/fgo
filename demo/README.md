@@ -34,7 +34,7 @@ func shout(text string) string {
 `@
 
 function parseInteger(text string) returns (value int) throws parseErr {
-	return Text.ToInteger(text)
+	return from Text.ToInteger(text)
 }
 
 function main() {
@@ -54,7 +54,7 @@ function main() {
 - `function` 是 FGO 的 `func` 长写形式。
 - `let` 代替 `:=`。
 - `Format.PrintLine` 对应 `fmt.Println`，由 FGO 的 wrapper 包提供。
-- `returns (value int) throws parseErr` 会把错误结果命名为 `parseErr`，生成 `(value int, parseErr error)`；函数体可以直接使用这两个命名结果，也可以写裸 `return`。
+- `returns (value int) throws parseErr` 会把错误结果命名为 `parseErr`，生成 `(value int, parseErr error)`；函数体可以直接使用这两个命名结果，也可以写裸 `return`。如果 `return` 只写了普通返回值，转译期会自动补 `, nil`；显式返回 error 时写完整的 `return value, err`。所有多返回值透传统一使用 `return from <表达式>`，例如 `return from Text.ToInteger(text)`，不会被补 `nil`。
 - `throws` 是 FGO 签名语法，不能写进 raw block；raw block 里是原始 Go。
 - `@` 原样块里的 Go 代码逐字节保留；它不参与 FGO 的名称拉直，但可以继续使用原始 import，例如 `fmt.Println`。
 - 生成文件会同时保留 wrapper import 和原版 import；FGO 代码走 wrapper，原样块里的 Go 代码走原版包。

@@ -123,6 +123,9 @@ function parse(text: string) returns (value: int) throws err {
 
 - `throws` 追加 error 结果。
 - `throws err` 命名 error。
+- 使用 `throws` / `throwable` 的函数中，`return` 省略末尾 error 值时会自动补 `nil`：`return value` 生成 `return value, nil`，`return a, b` 生成 `return a, b, nil`；转译期只改写该 `return` 语句。
+- 显式返回 error 时写完整返回值，例如 `return value, err` 或 `return value, null`；已包含 error 的 `return` 与裸 `return` 保持不变。
+- 所有多返回值透传统一必须写 `return from <表达式>`，例如 `return from Text.ToInteger(text)`；转译期去掉 `from`，不会自动补 `nil`。普通 `return` 不承担隐式透传。
 - `void` 表示无结果。
 - 普通返回值未命名而 error 命名时，按顺序生成 `___anonymous_return_value_1`、`___anonymous_return_value_2` 等命名结果，例如 `returns (string) throws ex` 生成 `(___anonymous_return_value_1 string, ex error)`。
 ::: warning

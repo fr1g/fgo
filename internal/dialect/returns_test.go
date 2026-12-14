@@ -323,3 +323,162 @@ func g() returns () throws {}
 		}
 	}
 }
+
+/// Agent:::TestThrowsReturnAutoNil append nil when throws return omits error
+func TestThrowsReturnAutoNil(t *testing.T) {
+	source := []byte(`package main
+
+function one() returns string throws err {
+    return "123"
+}
+
+function pair() returns (int, string) throws ex {
+    return 1, "one"
+}
+
+function onlyError() throws err {
+    return null
+}
+
+function explicit() returns (value: int) throws err {
+    return 1, err
+}
+
+function explicitNil() returns (value: int) throws err {
+    return 1, null
+}
+
+function namedNaked() returns (value: int) throws err {
+    value = 5
+    return
+}
+
+function nested() returns int throws err {
+    let fn = func() returns int throws inner {
+        return 2
+    }
+    _ = fn
+    return 3
+}
+
+func native() int {
+    return 4
+}
+`)
+	prepared, err := Prepare("main.fgo", source)
+	if err != nil {
+		t.Fatalf("Prepare: %v", err)
+	}
+	text := squashSpaces(string(prepared.Source))
+	for _, fragment := range []string{
+		`return "123", nil`,
+		`return 1, "one", nil`,
+		"return nil",
+		"return 1, err",
+		"return 1, nil",
+		"value = 5 return",
+		"return 2, nil",
+		"return 3, nil",
+		"return 4",
+	} {
+		if !strings.Contains(text, fragment) {
+			t.Errorf("prepared source does not contain %q\n%s", fragment, text)
+		}
+	}
+	if countLines(source) != countLines(prepared.Source) {
+		t.Fatalf("line count changed: %d -> %d", countLines(source), countLines(prepared.Source))
+	}
+}
+
+/// Agent:::TestReturnFromPassthrough strip from and skip auto nil
+func TestReturnFromPassthrough(t *testing.T) {
+	source := []byte(`package main
+
+function parse(text: string) returns int throws {
+    return from Text.ToInteger(text)
+}
+
+function pair() returns (int, string) {
+    return from makePair()
+}
+
+function auto() returns int throws {
+    return 1
+}
+`)
+	prepared, err := Prepare("main.fgo", source)
+	if err != nil {
+		t.Fatalf("Prepare: %v", err)
+	}
+	text := squashSpaces(string(prepared.Source))
+	for _, fragment := range []string{
+		"return Text.ToInteger(text)",
+		"return makePair()",
+		"return 1, nil",
+	} {
+		if !strings.Contains(text, fragment) {
+			t.Errorf("prepared source does not contain %q\n%s", fragment, text)
+		}
+	}
+	if strings.Contains(text, "from Text.ToInteger") || strings.Contains(text, "from makePair") {
+		t.Errorf("return from marker leaked into prepared source:\n%s", text)
+	}
+	if countLines(source) != countLines(prepared.Source) {
+		t.Fatalf("line count changed: %d -> %d", countLines(source), countLines(prepared.Source))
+	}
+}
+
+/// Agent:::TestReturnFromRequiresExpression reject empty return from
+func TestReturnFromRequiresExpression(t *testing.T) {
+	source := []byte("package main\nfunc f() throws {\n    return from\n}\n")
+	if _, err := Prepare("main.fgo", source); err == nil {
+		t.Fatal("return from without expression was accepted")
+	} else if !strings.Contains(err.Error(), "return from requires an expression") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+/// Agent:::TestReturnFromRequiredForPassthrough reject implicit multi-value passthrough
+func TestReturnFromRequiredForPassthrough(t *testing.T) {
+	cases := []struct {
+		name   string
+		source string
+		want   string
+	}{
+		{"nonthrows-passthrough", "package main\nfunc pair() returns (int, string) {\n    return makePair()\n}\n", "return from"},
+		{"throws-passthrough", "package main\nfunc pair() returns (int, string) throws {\n    return makePair()\n}\n", "return from"},
+		{"throws-extra-expressions", "package main\nfunc one() returns int throws {\n    return 1, null, null\n}\n", "throws return must provide"},
+		{"throws-error-only-multiple", "package main\nfunc fail() throws {\n    return first, second\n}\n", "throws return must provide"},
+		{"nonthrows-wrong-arity", "package main\nfunc pair() returns (int, string) {\n    return 1\n}\n", "return from"},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			if _, err := Prepare("main.fgo", []byte(testCase.source)); err == nil {
+				t.Fatalf("Prepare accepted invalid return form %q", testCase.name)
+			} else if !strings.Contains(err.Error(), testCase.want) {
+				t.Fatalf("unexpected error for %s: %v", testCase.name, err)
+			}
+		})
+	}
+	valid := []byte(`package main
+
+function pair() returns (int, string) {
+    return from makePair()
+}
+
+function parse() returns int throws {
+    return from parseCall()
+}
+
+function explicit() returns int throws {
+    return 0, null
+}
+
+function normal() returns int throws {
+    return 1
+}
+`)
+	if _, err := Prepare("main.fgo", valid); err != nil {
+		t.Fatalf("Prepare rejected valid return forms: %v", err)
+	}
+}

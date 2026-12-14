@@ -29,6 +29,9 @@ import (
 //	returns (T) throwable err  -> (___anonymous_return_value_1 T, err error)
 //	throwable err              -> (err error)
 //
+// In functions using throws/throwable, a return statement that lists only the
+// ordinary results gets ", nil" appended for the omitted error result.
+//
 /// Agent:::rewriteReturns translate returns/throwable/void signatures
 func rewriteReturns(filename string, source []byte) ([]byte, error) {
 	tokens, positions, err := scanTokens(filename, source)
@@ -36,6 +39,7 @@ func rewriteReturns(filename string, source []byte) ([]byte, error) {
 		return nil, err
 	}
 	edits := make([]Edit, 0)
+	functions := make(map[int]functionBodyInfo)
 	for index := 0; index < len(tokens); index++ {
 		if tokens[index].tok != token.FUNC {
 			continue
@@ -44,36 +48,30 @@ func rewriteReturns(filename string, source []byte) ([]byte, error) {
 		if !ok {
 			continue
 		}
-		resultStart := paramsClose + 1
-		if resultStart >= len(tokens) || tokens[resultStart].tok != token.IDENT {
-			continue
+		info := functionBodyInfo{}
+		if open, closeIndex := findFunctionBodyRange(tokens, paramsClose+1); open >= 0 {
+			info.open = open
+			info.close = closeIndex
 		}
-		switch tokens[resultStart].lit {
-		case "returns":
-			end, err := rewriteReturnsClause(filename, source, tokens, positions, resultStart, &edits)
-			if err != nil {
-				return nil, err
-			}
-			if end > index {
-				index = end
-			}
-		case "throwable", "throws":
-			name, end, err := throwableName(tokens, positions, resultStart)
-			if err != nil {
-				return nil, err
-			}
-			text := "error"
-			if name != "" {
-				text = "(" + name + " error)"
-			}
-			edits = append(edits, replaceToken(positions, tokens[resultStart], []byte(text)))
-			if name != "" {
-				edits = append(edits, blankToken(positions, tokens[end]))
-			}
-			index = end
-		case "void":
-			if resultStart+1 < len(tokens) && tokens[resultStart+1].tok == token.IDENT && isThrowsKeyword(tokens[resultStart+1].lit) {
-				name, end, err := throwableName(tokens, positions, resultStart+1)
+		resultStart := paramsClose + 1
+		if resultStart < len(tokens) && tokens[resultStart].tok == token.IDENT {
+			switch tokens[resultStart].lit {
+			case "returns":
+				hasFgo, hasThrows, ordinary := fgoReturnClauseInfo(source, tokens, positions, resultStart)
+				if hasFgo {
+					info.hasFgo = true
+					info.hasThrows = hasThrows
+					info.ordinary = ordinary
+				}
+				end, err := rewriteReturnsClause(filename, source, tokens, positions, resultStart, &edits)
+				if err != nil {
+					return nil, err
+				}
+				if end > index {
+					index = end
+				}
+			case "throwable", "throws":
+				name, end, err := throwableName(tokens, positions, resultStart)
 				if err != nil {
 					return nil, err
 				}
@@ -81,21 +79,291 @@ func rewriteReturns(filename string, source []byte) ([]byte, error) {
 				if name != "" {
 					text = "(" + name + " error)"
 				}
-				edits = append(edits,
-					replaceToken(positions, tokens[resultStart], []byte(text)),
-					blankToken(positions, tokens[resultStart+1]),
-				)
+				edits = append(edits, replaceToken(positions, tokens[resultStart], []byte(text)))
 				if name != "" {
 					edits = append(edits, blankToken(positions, tokens[end]))
 				}
+				info.hasFgo = true
+				info.hasThrows = true
 				index = end
+			case "void":
+				info.hasFgo = true
+				if resultStart+1 < len(tokens) && tokens[resultStart+1].tok == token.IDENT && isThrowsKeyword(tokens[resultStart+1].lit) {
+					name, end, err := throwableName(tokens, positions, resultStart+1)
+					if err != nil {
+						return nil, err
+					}
+					text := "error"
+					if name != "" {
+						text = "(" + name + " error)"
+					}
+					edits = append(edits,
+						replaceToken(positions, tokens[resultStart], []byte(text)),
+						blankToken(positions, tokens[resultStart+1]),
+					)
+					if name != "" {
+						edits = append(edits, blankToken(positions, tokens[end]))
+					}
+					info.hasThrows = true
+					index = end
+				} else {
+					edits = append(edits, blankToken(positions, tokens[resultStart]))
+					index = resultStart
+				}
+			}
+		}
+		if info.open >= 0 && info.close >= 0 {
+			if existing, exists := functions[info.open]; exists {
+				if !existing.hasThrows && info.hasThrows {
+					functions[info.open] = info
+				}
 			} else {
-				edits = append(edits, blankToken(positions, tokens[resultStart]))
-				index = resultStart
+				functions[info.open] = info
 			}
 		}
 	}
+	returnEdits, err := rewriteFgoReturnStatements(filename, tokens, positions, functions)
+	if err != nil {
+		return nil, err
+	}
+	edits = append(edits, returnEdits...)
+	fromEdits, err := rewriteReturnFromMarkers(filename, tokens, positions)
+	if err != nil {
+		return nil, err
+	}
+	edits = append(edits, fromEdits...)
 	return applyEdits(source, edits), nil
+}
+
+/// Agent:::rewriteReturnFromMarkers strip the from marker in return from statements
+func rewriteReturnFromMarkers(filename string, tokens []tokenInfo, positions tokenPositions) ([]Edit, error) {
+	edits := make([]Edit, 0)
+	for index, current := range tokens {
+		if current.tok != token.RETURN {
+			continue
+		}
+		if index+1 >= len(tokens) || tokens[index+1].tok != token.IDENT || tokens[index+1].lit != "from" {
+			continue
+		}
+		next := index + 2
+		if next >= len(tokens) || tokens[next].tok == token.SEMICOLON || tokens[next].tok == token.RBRACE || tokens[next].tok == token.EOF {
+			return nil, positions.errorAt(tokens[index+1].pos, "return from requires an expression")
+		}
+		edits = append(edits, blankToken(positions, tokens[index+1]))
+	}
+	return edits, nil
+}
+
+/// Agent:::functionBodyInfo records a function body range and throws arity
+type functionBodyInfo struct {
+	open      int
+	close     int
+	hasFgo    bool
+	hasThrows bool
+	ordinary  int
+}
+
+/// Agent:::findFunctionBodyRange locate a function body and its closing brace
+func findFunctionBodyRange(tokens []tokenInfo, start int) (int, int) {
+	open := findFunctionBodyOpen(tokens, start)
+	if open < 0 {
+		return -1, -1
+	}
+	closeIndex := matchDelimiter(tokens, open, token.LBRACE, token.RBRACE)
+	if closeIndex < 0 {
+		return -1, -1
+	}
+	return open, closeIndex
+}
+
+/// Agent:::findFunctionBodyOpen find the opening brace of a function body
+func findFunctionBodyOpen(tokens []tokenInfo, start int) int {
+	depth := 0
+	for index := start; index < len(tokens); index++ {
+		switch tokens[index].tok {
+		case token.LPAREN, token.LBRACK:
+			depth++
+		case token.RPAREN, token.RBRACK:
+			if depth == 0 {
+				return -1
+			}
+			depth--
+		case token.LBRACE:
+			if depth == 0 {
+				previous := previousSignificantToken(tokens, index)
+				if previous >= start && (tokens[previous].tok == token.STRUCT || tokens[previous].tok == token.INTERFACE) {
+					depth++
+					continue
+				}
+				return index
+			}
+			depth++
+		case token.RBRACE:
+			if depth == 0 {
+				return -1
+			}
+			depth--
+		case token.SEMICOLON:
+			if depth == 0 {
+				return -1
+			}
+		case token.EOF:
+			return -1
+		}
+	}
+	return -1
+}
+
+/// Agent:::fgoReturnClauseInfo inspect an FGO result clause count and throws flag
+func fgoReturnClauseInfo(source []byte, tokens []tokenInfo, positions tokenPositions, resultStart int) (bool, bool, int) {
+	payload := resultStart + 1
+	if payload >= len(tokens) || tokens[payload].tok == token.SEMICOLON || tokens[payload].tok == token.LBRACE || tokens[payload].tok == token.EOF {
+		return true, false, 0
+	}
+	if tokens[payload].tok == token.IDENT {
+		switch tokens[payload].lit {
+		case "throwable", "throws":
+			return true, true, 0
+		case "void":
+			if payload+1 < len(tokens) && tokens[payload+1].tok == token.IDENT && isThrowsKeyword(tokens[payload+1].lit) {
+				return true, true, 0
+			}
+			return true, false, 0
+		}
+	}
+	if tokens[payload].tok == token.LPAREN {
+		closeIndex := matchDelimiter(tokens, payload, token.LPAREN, token.RPAREN)
+		if closeIndex < 0 {
+			return true, false, 0
+		}
+		after := closeIndex + 1
+		hasThrows := after < len(tokens) && tokens[after].tok == token.IDENT && isThrowsKeyword(tokens[after].lit)
+		openOffset := positions.offset(tokens[payload].pos)
+		closeOffset := positions.offset(tokens[closeIndex].pos)
+		raw := string(source[openOffset+1 : closeOffset])
+		_, _, _, count, err := analyzeReturnList(raw, true)
+		if err != nil {
+			return true, hasThrows, 0
+		}
+		return true, hasThrows, count
+	}
+	_, throwableIndex, sawType, _, message := scanSingleReturnType(tokens, payload)
+	if message != "" {
+		return true, false, 0
+	}
+	hasThrows := throwableIndex >= 0
+	if sawType {
+		return true, hasThrows, 1
+	}
+	return true, hasThrows, 0
+}
+
+/// Agent:::rewriteFgoReturnStatements normalize FGO return statements and append nil
+func rewriteFgoReturnStatements(filename string, tokens []tokenInfo, positions tokenPositions, functions map[int]functionBodyInfo) ([]Edit, error) {
+	edits := make([]Edit, 0)
+	for index, current := range tokens {
+		if current.tok != token.RETURN {
+			continue
+		}
+		var innermost *functionBodyInfo
+		for _, info := range functions {
+			if info.open >= index || info.close <= index {
+				continue
+			}
+			if innermost == nil || info.close-info.open < innermost.close-innermost.open {
+				copyInfo := info
+				innermost = &copyInfo
+			}
+		}
+		if innermost == nil || !innermost.hasFgo {
+			continue
+		}
+		if index+1 < len(tokens) && tokens[index+1].tok == token.IDENT && tokens[index+1].lit == "from" {
+			continue
+		}
+		end := returnStatementEnd(tokens, index+1)
+		if end <= index+1 {
+			continue
+		}
+		expressionCount := 0
+		hasExpression := false
+		depth := 0
+		for cursor := index + 1; cursor < end; cursor++ {
+			tok := tokens[cursor].tok
+			if tok == token.SEMICOLON {
+				continue
+			}
+			if tok == token.COMMA && depth == 0 {
+				expressionCount++
+				continue
+			}
+			switch tok {
+			case token.LPAREN, token.LBRACK, token.LBRACE:
+				depth++
+			case token.RPAREN, token.RBRACK, token.RBRACE:
+				if depth > 0 {
+					depth--
+				}
+			}
+			hasExpression = true
+		}
+		if !hasExpression {
+			continue
+		}
+		expressionCount++
+		if innermost.hasThrows {
+			if innermost.ordinary > 0 {
+				switch expressionCount {
+				case innermost.ordinary:
+					last := end - 1
+					for last > index && tokens[last].tok == token.SEMICOLON {
+						last--
+					}
+					if last <= index {
+						continue
+					}
+					insert := positions.offset(tokens[last].pos) + tokenWidth(tokens[last])
+					edits = append(edits, Edit{Start: insert, End: insert, Replace: []byte(", nil")})
+				case innermost.ordinary + 1:
+					// explicit error value supplied
+				default:
+					return nil, positions.errorAt(current.pos, fmt.Sprintf("throws return must provide %d ordinary value(s), %d values including error, or use return from for multi-value passthrough", innermost.ordinary, innermost.ordinary+1))
+				}
+			} else if expressionCount != 1 {
+				return nil, positions.errorAt(current.pos, "throws return must provide exactly one error value or use return from for multi-value passthrough")
+			}
+		} else if innermost.ordinary > 1 && expressionCount == 1 {
+			return nil, positions.errorAt(current.pos, "multi-value return passthrough requires return from <expression>")
+		}
+	}
+	return edits, nil
+}
+
+/// Agent:::returnStatementEnd find the end token of a return statement
+func returnStatementEnd(tokens []tokenInfo, start int) int {
+	depth := 0
+	for index := start; index < len(tokens); index++ {
+		switch tokens[index].tok {
+		case token.LPAREN, token.LBRACK, token.LBRACE:
+			depth++
+		case token.RPAREN, token.RBRACK:
+			if depth > 0 {
+				depth--
+			}
+		case token.RBRACE:
+			if depth == 0 {
+				return index
+			}
+			depth--
+		case token.SEMICOLON:
+			if depth == 0 {
+				return index
+			}
+		case token.EOF:
+			return index
+		}
+	}
+	return len(tokens) - 1
 }
 
 /// Agent:::rewriteReturnsClause handle one returns clause
@@ -170,7 +438,7 @@ func rewriteReturnsClause(filename string, source []byte, tokens []tokenInfo, po
 			openOffset := positions.offset(tokens[payload].pos)
 			closeOffset := positions.offset(tokens[closeIndex].pos)
 			raw := string(source[openOffset+1 : closeOffset])
-			named, empty, resultNames, err := analyzeReturnList(raw, true)
+			named, empty, resultNames, _, err := analyzeReturnList(raw, true)
 			if err != nil {
 				return 0, positions.errorAt(tokens[payload].pos, "invalid return type list: "+err.Error())
 			}
@@ -328,7 +596,7 @@ func matchDelimiter(tokens []tokenInfo, openIndex int, openToken, closeToken tok
 }
 
 /// Agent:::analyzeReturnList report whether a Go result list is named or empty
-func analyzeReturnList(raw string, parenthesized bool) (named bool, empty bool, names []string, err error) {
+func analyzeReturnList(raw string, parenthesized bool) (named bool, empty bool, names []string, count int, err error) {
 	signature := "package p\nfunc __fgo_probe() "
 	if parenthesized {
 		signature += "(" + raw + ")"
@@ -337,22 +605,26 @@ func analyzeReturnList(raw string, parenthesized bool) (named bool, empty bool, 
 	}
 	file, err := parser.ParseFile(token.NewFileSet(), "fgo_returns_probe.go", signature, 0)
 	if err != nil {
-		return false, false, nil, err
+		return false, false, nil, 0, err
 	}
 	declaration, ok := file.Decls[0].(*ast.FuncDecl)
 	if !ok || declaration.Type == nil {
-		return false, false, nil, nil
+		return false, false, nil, 0, nil
 	}
 	results := declaration.Type.Results
 	if results == nil || len(results.List) == 0 {
-		return false, true, nil, nil
+		return false, true, nil, 0, nil
 	}
 	for _, field := range results.List {
+		if len(field.Names) == 0 {
+			count++
+		}
 		for _, name := range field.Names {
 			names = append(names, name.Name)
+			count++
 		}
 	}
-	return len(names) > 0, false, names, nil
+	return len(names) > 0, false, names, count, nil
 }
 
 /// Agent:::anonymousResultEdits name unnamed result types with generated names

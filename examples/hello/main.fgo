@@ -16,7 +16,7 @@ func shout(text string) string {
 `@
 
 function parseInteger(text: string) returns int throws {
-	return Text.ToInteger(text)
+	return from Text.ToInteger(text)
 }
 
 function main() {

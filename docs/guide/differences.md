@@ -202,6 +202,12 @@ function parse(text: string) returns (value: int) throws err {
 命名 error 是 Go 命名结果，不会自动透传内部调用的 error。
 :::
 
+FGO 返回语句的规范化规则：
+
+- `return value` 在 `throws` 函数中会自动补 `, nil`。
+- `return value, err` 显式返回 error。
+- 所有多返回值透传必须写 `return from <表达式>`，例如 `return from Text.ToInteger(text)`；普通 `return` 不做隐式透传。
+
 ## null
 
 FGO 写 `null`，生成 Go 的 `nil`：

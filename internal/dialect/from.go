@@ -18,6 +18,9 @@ func rewriteFromInstantiation(filename string, source []byte) ([]byte, map[strin
 		if tokens[index].tok != token.IDENT || tokens[index].lit != "from" {
 			continue
 		}
+		if index > 0 && tokens[index-1].tok == token.RETURN {
+			continue
+		}
 		if index+1 >= len(tokens) {
 			continue
 		}

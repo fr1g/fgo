@@ -114,6 +114,8 @@ function parse(text: string) returns (value: int) throws err {
 `throws` 不会自动透传内部调用产生的 error。
 :::
 
+需要透传另一个调用的全部返回值时显式写 `return from <表达式>`；所有多返回值透传都必须使用 `from`，普通 `return` 不做隐式透传。
+
 ## 9. 假 class 不等于继承
 
 ```fgo

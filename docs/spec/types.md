@@ -282,6 +282,7 @@ function parse(text: string) returns (value: int) throws err {
 - `returns (value: int)` 生成 Go 命名结果 `value int`。
 - `throws err` 在末尾追加 `err error`。
 - 命名 error 仍是普通 Go 命名结果，不会自动透传内部调用的 error。
+- `throws` 函数中 `return` 省略 error 时会自动补 `nil`；所有多返回值透传统一必须使用 `return from <表达式>`。
 
 ## 9. 当前限制
 

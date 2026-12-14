@@ -348,7 +348,7 @@ FGO 在参数列表之后提供 `returns` / `throws` / `void` 返回值语法。
 
 ```fgo
 function parse(text: string) returns int throws {
-    return Text.ToInteger(text)
+    return from Text.ToInteger(text)
 }
 
 func pair() returns (int, string) {
@@ -365,7 +365,7 @@ func notify() void {
 - `throws` 表示函数还会返回一个 `error`，该 error 自动追加到返回值列表最后。
 - `void` 表示没有普通返回值。
 - 没有普通返回值时，`returns` 关键字可以省略。
-- 函数体仍然使用 Go 的 `return`；`throws` 只改变签名，不改变 body 的返回写法。
+- 函数体仍然使用 Go 的 `return`；`throws` 只改变签名，`return` 的自动补 `nil` 与 `return from` 透传规范见 5.3。
 
 生成示例：
 
@@ -404,7 +404,55 @@ func notify() void {
 - `void`、`throws`、`returns` 在返回值位置是上下文关键字。若要在返回值位置使用同名类型，请加括号，例如 `returns (void)`。
 - `catch` 适用于返回 `(value, error)` 的函数；只返回 error 的函数请直接使用普通 `if`。
 
-### 5.3 命名 error 结果
+### 5.3 返回语句规范化：自动补 `nil` 与 `return from`
+
+FGO 对 FGO 返回值声明函数中的 `return` 做统一规范化：
+
+- **省略 error**：在 `throws` / `throwable` 函数中，`return` 只给出普通返回值时会自动补 `, nil`。例如 `return value` 生成 `return value, nil`，`return a, b` 生成 `return a, b, nil`。转译期只改写该 `return` 语句，不改变其它语句和签名。
+- **显式 error**：返回 error 时写出完整值列表，例如 `return value, err` 或 `return value, null`；转译期不改写。
+- **多返回值透传**：所有多返回值透传统一必须使用 `return from <表达式>`，例如 `return from Text.ToInteger(text)`。转译期去掉 `from`，生成 `return Text.ToInteger(text)`，不会补 `, nil`，返回值数量和类型由 Go 编译器检查。
+
+示例：
+
+```fgo
+function parse(text: string) returns (value: int) throws err {
+    let parsed, parseErr = Text.ToInteger(text)
+    if parseErr != null {
+        return 0, parseErr
+    }
+    return parsed
+}
+
+function passthrough(text: string) returns int throws {
+    return from Text.ToInteger(text)
+}
+```
+
+生成：
+
+```go
+func parse(text string) (value int, err error) {
+    parsed, parseErr := fgo_strconv.ToInteger(text)
+    if parseErr != nil {
+        return 0, parseErr
+    }
+    return parsed, nil
+}
+
+func passthrough(text string) (int, error) {
+    return fgo_strconv.ToInteger(text)
+}
+```
+
+规则：
+
+- `return from` 适用于所有 FGO 函数，不限于 `throws` 函数；`return from` 后必须有表达式，空表达式会报错。
+- `throws` 函数的普通 `return` 只能给出普通返回值（数量为 N，自动补 `nil`），或显式给出 N+1 个值（最后一个为 error）；其他数量会在转译期报错并提示使用 `return from`。只返回 error 的函数（N=0）只能给出一个 error 表达式、裸 `return` 或 `return from`。
+- 非 `throws` 的 FGO 多返回值函数不允许用单个表达式隐式透传多个结果；这种写法会在转译期报错并要求使用 `return from`。显式列出普通返回值仍然允许。
+- 裸 `return`、只返回 error 的函数（`throws` 且没有普通返回值）和普通 Go 函数的 `return` 保持不变。
+- 嵌套函数/函数字面量按各自声明独立处理；转译保持原行号不变。
+
+### 5.4 命名 error 结果
 
 `throws` 后面可以跟一个名字，表示把追加的 `error` 结果声明为 Go 的命名返回值：
 
@@ -463,7 +511,7 @@ func parse(text string) (value int, parseErr error) {
 - 注意：Go 里的 `(string, ex error)` **不是**“string 结果 + 命名 error”。它会被解析为两个命名 error（`string` 和 `ex` 都是名字，类型是 `error`）。因此 FGO 的命名 error 语法生成的是 `(___anonymous_return_value_1 string, ex error)` 或 `(value string, ex error)`。
 - 函数类型、方法、函数字面量都支持命名 error。
 
-### 5.4 类型断言、`if using` 与 `predict`
+### 5.5 类型断言、`if using` 与 `predict`
 
 类型断言使用 `is`：
 
@@ -712,6 +760,7 @@ package main
 - 三元表达式只支持独立单行且带显式类型的单变量 `var` 声明初始化器，形如 `var string a = cond ? b : c` 或 `var a: string = cond ? b : c`；不支持嵌套三元和其他表达式位置。
 - 接口方法签名中的 `returns` 暂不支持。
 - `returns` 的类型列表中，部分命名、部分未命名会由 FGO 预处理报错；全部命名的列表会自动补 `_ error`。
+- 所有多返回值 `return` 透传统一要求 `return from <表达式>`；普通 `return` 只用于普通返回值（`throws` 可自动补 `nil`）或显式 error 返回。
 - 单返回值不写括号时，`void`/`throws` 作为普通类型名需要加括号。
 - 只重命名包级函数、类型、常量、变量；类型方法名保持 Go 原名。
 - 泛型函数支持；泛型类型别名暂不支持。

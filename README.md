@@ -264,7 +264,7 @@ FGO 的返回值可以写得更明确：
 
 ```go
 function parse(text: string) returns int throws {
-    return Text.ToInteger(text)
+    return from Text.ToInteger(text)
 }
 
 func pair() returns (int, string) {
@@ -284,7 +284,11 @@ func notify() void {
 - `returns` 后面不写、`returns void`、单独的 `void` 都表示无返回值。
 - 支持普通函数、方法、函数字面量、函数类型和泛型函数。
 - 原生 Go 签名仍然可用，例如 `(int, error)`、`int`、`error`。
-- 函数体仍使用 Go 的 `return` 语句，包括隐藏的 error，例如 `return value, err`。
+- 函数体仍使用 Go 的 `return` 语句；FGO 对 `return` 做以下规范化：
+  - `return value`：`throws` 函数省略 error 占位值时，转译期只改写该 `return` 语句并补 `, nil`（`return value` -> `return value, nil`；多普通返回值 `return a, b` -> `return a, b, nil`）。
+  - `return value, err` / `return value, null`：显式返回 error，转译期不改写。
+  - `return from <表达式>`：用于透传另一个调用的全部返回值（包括 error），如 `return from Text.ToInteger(text)`；转译期去掉 `from`，不补 `, nil`。**所有多返回值透传都必须使用 `return from`**，不能依赖普通 `return` 隐式透传。
+  - 裸 `return`、只返回 error 的函数和函数签名保持不变；普通 `return` 的表达式数量不合法时会给出诊断并提示使用 `return from`。
 - `throws err` 会把 error 命名为 Go 命名结果，例如 `returns (value int) throws parseErr` 生成 `(value int, parseErr error)`。命名 error 不会自动透传内部调用的 error，仍需要显式赋值或返回。
 - 未命名 error 默认没有变量，也不会自动传播；`error` 是类型名，不是默认变量名。
 - 普通返回值未命名而 `throws` 命名了 error 时，普通返回值会按顺序占用 `___anonymous_return_value_1`、`___anonymous_return_value_2` 等命名结果，而不是生成 `_` 空白名。
