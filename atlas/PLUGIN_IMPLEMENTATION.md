@@ -47,6 +47,14 @@ const fgo = {
       patterns: [{ include: 'source.go' }],
     },
     {
+      match: '\\?\\?',
+      name: 'keyword.operator.null-coalescing.fgo',
+    },
+    {
+      match: '\\?',
+      name: 'keyword.operator.ternary.fgo',
+    },
+    {
       match: '\\b(function|channel|let|catch|as|returns|throwable|throws|void|while|predict|null|from|using|is)\\b',
       name: 'keyword.control.fgo',
     },

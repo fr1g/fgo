@@ -13,6 +13,14 @@
       ]
     },
     {
+      "match": "\\?\\?",
+      "name": "keyword.operator.null-coalescing.fgo"
+    },
+    {
+      "match": "\\?",
+      "name": "keyword.operator.ternary.fgo"
+    },
+    {
       "match": "\\b(function|channel|let|catch|as|returns|throwable|throws|void|while|predict|null|from|using|is|class|servantof|realize|commandspell)\\b",
       "name": "keyword.control.fgo"
     },

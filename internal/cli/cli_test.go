@@ -356,6 +356,49 @@ function failOnly() throws {
 	}
 }
 
+/// Agent:::TestConditionalSyntaxEndToEnd compile and run ?? and ternary sugar
+func TestConditionalSyntaxEndToEnd(t *testing.T) {
+	withTempProject(t, map[string]string{
+		"go.mod": "module example.com/conditional\n\ngo 1.27\n",
+		"main.fgo": `package main
+
+import "fmt"
+
+function fallback() returns int[] {
+    return int[]{9}
+}
+
+function main() {
+    var values: int[] = null
+    let chosen = values ?? fallback()
+    Format.PrintLine(chosen[0])
+
+    values = int[]{3}
+    let chosen2 = values ?? fallback()
+    Format.PrintLine(chosen2[0])
+
+    var string label = true ? "yes" : "no"
+    Format.PrintLine(label)
+
+    var number: int = false ? 1 : 2
+    Format.PrintLine(number)
+
+    var string pick = number == 2 ? "two" : "other"
+    Format.PrintLine(pick)
+}
+`,
+	})
+	code, stdout, stderr := runCli(t, "run", ".")
+	if code != 0 {
+		t.Fatalf("fgo run exited %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	for _, line := range []string{"9", "3", "yes", "2", "two"} {
+		if !strings.Contains(stdout, line) {
+			t.Fatalf("unexpected conditional output missing %q:\n%s", line, stdout)
+		}
+	}
+}
+
 /// Agent:::TestReturnsAndCatch combine return sugar with catch
 func TestReturnsAndCatch(t *testing.T) {
 	root := withTempProject(t, map[string]string{

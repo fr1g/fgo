@@ -6,6 +6,16 @@ const fgoKeywords = {
   match: '\\b(function|channel|let|catch|as|returns|throwable|throws|void|while|predict|null|from|using|is)\\b',
   name: 'keyword.control.fgo',
 }
+const fgoOperators = [
+  {
+    match: '\\?\\?',
+    name: 'keyword.operator.null-coalescing.fgo',
+  },
+  {
+    match: '\\?',
+    name: 'keyword.operator.ternary.fgo',
+  },
+]
 
 // FGO grammar is derived from Go, but raw blocks embed the original Go grammar.
 const fgo = {
@@ -20,6 +30,7 @@ const fgo = {
       name: 'meta.embedded.block.go.fgo',
       patterns: [{ include: 'source.go' }],
     },
+    ...fgoOperators,
     fgoKeywords,
     ...go.patterns,
   ],

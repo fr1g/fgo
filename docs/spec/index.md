@@ -210,6 +210,63 @@ if err := useFunction(); err != nil {
 - 不支持 `if`/`for`/`switch` 初始化语句中的 `let` 后接 catch。
 - `catch` 是上下文关键字；其他位置仍可作为普通标识符。`as` 也只在 catch 头部有特殊含义。
 
+### 3.7 `??` 空值合并
+
+`??` 只允许出现在独立的 `let` 声明或简单的变量赋值语句中：
+
+```fgo
+let value = first() ?? fallback()
+```
+
+生成：
+
+```go
+value := first(); if value == nil { value = fallback() }
+```
+
+```fgo
+value = third() ?? fourth()
+```
+
+生成：
+
+```go
+value = third(); if value == nil { value = fourth() }
+```
+
+规则：
+
+- 左侧只求值一次；只有左侧为 `null`（生成 `nil`）时才求值右侧，保持短路语义。
+- 左侧必须是可空类型（指针、interface、map、slice、channel、func 等）；类型由左侧推断，Go 编译器检查 `nil` 比较和右侧赋值是否合法。
+- 只支持 `let name = a ?? b` 和 `name = a ?? b`；`var` 声明、函数参数、`return`、条件表达式、嵌套表达式中的 `??` 均不支持。
+- 每条语句只能有一个 `??`，两侧表达式不能为空；声明/赋值语句必须独立占一行，且同一行不能有其他语句。
+- 生成结果仍占原行，不改变行号；`null` 会继续由后续 pass 转成 `nil`。
+
+### 3.8 三元表达式
+
+FGO 的三元表达式必须带显式类型，且只能作为单变量 `var` 声明的完整初始化器：
+
+```fgo
+var string a = isN ? "b" : "c"
+var count: int = flag ? compute() : 0
+```
+
+生成：
+
+```go
+var a string; if isN { a = "b" } else { a = "c" }
+var count int; if flag { count = compute() } else { count = 0 }
+```
+
+规则：
+
+- 转译期捕获四个部分：布尔条件、值类型、true 分支值、false 分支值。
+- 支持 `var <类型> <变量> = <条件> ? <true值> : <false值>` 和 `var <变量>: <类型> = <条件> ? <true值> : <false值>` 两种写法；必须显式写出类型，只支持一个变量。
+- 只支持独立的单行 `var` 声明；不支持 `let`/`const`、对已有变量赋值、嵌套三元表达式，或作为函数参数、`return`、`if` 条件等普通表达式的一部分。
+- 条件和两个分支都必须非空；条件先求值，只计算命中的分支并赋值，保持短路语义。
+- 条件或分支的括号、方括号、花括号内部可以包含普通表达式和冒号（如切片、map/结构体字面量），但不能包含嵌套 `?`。
+- 生成结果仍占原行，不改变行号；类型会继续经过 FGO 后续类型预处理。
+
 ## 4. `@` 反引号原样块
 
 ### 4.1 语法
@@ -651,6 +708,8 @@ package main
 ## 9. 当前限制
 
 - `catch` 支持紧随单变量 `let` 的绑定形式（不支持初始化语句中的 let），也支持对只返回 `error` 的表达式直接写 `catch <表达式> as <错误名> { ... }`。
+- `??` 只支持独立单行的 `let name = a ?? b` 或简单赋值 `name = a ?? b`；不支持嵌套表达式、`var` 声明和条件/参数/返回值位置。
+- 三元表达式只支持独立单行且带显式类型的单变量 `var` 声明初始化器，形如 `var string a = cond ? b : c` 或 `var a: string = cond ? b : c`；不支持嵌套三元和其他表达式位置。
 - 接口方法签名中的 `returns` 暂不支持。
 - `returns` 的类型列表中，部分命名、部分未命名会由 FGO 预处理报错；全部命名的列表会自动补 `_ error`。
 - 单返回值不写括号时，`void`/`throws` 作为普通类型名需要加括号。

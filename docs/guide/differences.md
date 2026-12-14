@@ -133,6 +133,34 @@ if err := useFunction(); err != nil {
 }
 ```
 
+## `??` 与三元表达式
+
+FGO 的 `??` 是语句级语法糖，只能在独立的 `let` / 简单赋值中使用：
+
+```fgo
+let value = first() ?? fallback()
+```
+
+生成：
+
+```go
+value := first(); if value == nil { value = fallback() }
+```
+
+FGO 的三元表达式要求显式类型，并且只能在单变量 `var` 声明的初始化器中使用：
+
+```fgo
+var string a = isN ? "b" : "c"
+```
+
+生成：
+
+```go
+var a string; if isN { a = "b" } else { a = "c" }
+```
+
+两者都只计算需要的分支/右侧表达式，不支持嵌套或作为任意表达式的一部分。
+
 ## 返回值
 
 Go：

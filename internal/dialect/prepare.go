@@ -64,7 +64,15 @@ func PrepareWithResolver(filename string, source []byte, resolver ImportNameReso
 	if err != nil {
 		return nil, err
 	}
-	withImports, err := rewriteImportLists(filename, masked, resolver)
+	withoutImportMarkers, err := stripNativeImportMarkers(filename, masked)
+	if err != nil {
+		return nil, err
+	}
+	withConditionals, err := rewriteConditionalSyntax(filename, withoutImportMarkers)
+	if err != nil {
+		return nil, err
+	}
+	withImports, err := rewriteImportLists(filename, withConditionals, resolver)
 	if err != nil {
 		return nil, err
 	}

@@ -31,6 +31,8 @@ const BASIC_SYMBOLS = [
   { label: '""', insertText: '"$1"', detail: '字符串' },
   { label: '``', insertText: '`$1`', detail: '反引号字符串' },
   { label: '@`...`@', insertText: '@`\n${1}\n`@', detail: '原生 Go 块' },
+  { label: '??', insertText: '??', detail: '空值合并（仅 let/赋值）' },
+  { label: 'cond ? a : b', insertText: 'var ${1:string} ${2:name} = ${3:cond} ? ${4:true} : ${5:false}', detail: '三元表达式（显式类型 var）' },
 ]
 
 function addName(set, name) {

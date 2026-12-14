@@ -7,6 +7,7 @@ const {
   matchesPrefix,
   membersFor,
   filterText,
+  BASIC_SYMBOLS,
 } = require('./completion')
 
 const source = `package main
@@ -55,4 +56,9 @@ test('provides package members', () => {
   assert.ok(membersFor('Format').includes('PrintLine'))
   assert.ok(membersFor('String').includes('ToUpper'))
   assert.deepEqual(membersFor('Unknown'), [])
+})
+
+test('provides conditional snippets', () => {
+  assert.ok(BASIC_SYMBOLS.some((symbol) => symbol.label === '??'))
+  assert.ok(BASIC_SYMBOLS.some((symbol) => symbol.label.includes('?')))
 })

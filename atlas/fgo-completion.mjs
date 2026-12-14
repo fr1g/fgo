@@ -13,6 +13,8 @@ export const fgoKeywords = [
 ]
 
 // Keep this in sync with internal/itsmygo/builtin/*.itsmygo.
+export const fgoOperators = ['??']
+
 export const fgoPackages = [
   'Format', 'String', 'Text', 'OS', 'IO', 'Errors', 'Sort', 'Time',
   'Math', 'Bytes', 'BufferedIO', 'Path', 'FilePath', 'HTTP', 'URL',
@@ -71,6 +73,7 @@ export function fgoCompletionSource(context) {
   const names = collectFgoNames(context.state.doc.toString())
   const options = [
     ...fgoKeywords.map((label) => ({ label, type: 'keyword' })),
+    ...fgoOperators.map((label) => ({ label, type: 'operator' })),
     ...fgoPackages.map((label) => ({ label, type: 'namespace' })),
     ...names.map((label) => ({ label, type: 'variable' })),
   ]

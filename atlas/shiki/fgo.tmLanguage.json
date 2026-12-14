@@ -8,6 +8,14 @@
       "name": "keyword.control.fgo"
     },
     {
+      "match": "\\?\\?",
+      "name": "keyword.operator.null-coalescing.fgo"
+    },
+    {
+      "match": "\\?",
+      "name": "keyword.operator.ternary.fgo"
+    },
+    {
       "include": "source.go"
     }
   ]

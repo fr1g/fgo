@@ -65,6 +65,49 @@ if err := useFunction(); err != nil {
 - 头必须一行。
 - 错误变量不能是 `_`，也不能与绑定变量同名。
 
+## `??`
+
+`??` 是语句级空值合并语法，只能在 `let` 声明或简单变量赋值中使用：
+
+```fgo
+let value = first() ?? fallback()
+value = third() ?? fourth()
+```
+
+生成：
+
+```go
+value := first(); if value == nil { value = fallback() }
+value = third(); if value == nil { value = fourth() }
+```
+
+- 左侧只求值一次，左侧为 `null` 时才求值右侧，保持短路语义。
+- 左侧必须是可空类型；类型由左侧推断。
+- 只支持独立单行的 `let name = a ?? b` / `name = a ?? b`。
+- 不支持 `var` 声明、`return`、函数参数、条件、嵌套表达式或一条语句内多次 `??`。
+
+## 三元表达式
+
+FGO 的三元表达式需要显式类型，并且只能作为独立的单行 `var` 声明初始化器：
+
+```fgo
+var string a = isN ? "b" : "c"
+var count: int = flag ? compute() : 0
+```
+
+生成：
+
+```go
+var a string; if isN { a = "b" } else { a = "c" }
+var count int; if flag { count = compute() } else { count = 0 }
+```
+
+- 转译期捕获四部分：布尔条件、值类型、true 分支、false 分支。
+- 支持 `var <类型> <变量> = <条件> ? <值> : <值>` 和 `var <变量>: <类型> = ...`。
+- 条件先求值，只计算被选中的分支，保持短路语义。
+- 不支持嵌套三元、`let`/`const` 声明、已有变量赋值，或放进函数参数、`return`、`if` 条件等表达式位置。
+- 必须独立占一行，`?` 和 `:` 前后的表达式不能为空。
+
 ## returns / throws
 
 `throws` 与 `throwable` 等价；推荐 `throws`。
