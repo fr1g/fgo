@@ -1,0 +1,3 @@
+// strings keeps its existing PascalCase member names; only the package
+// qualifier is renamed. This mapping is temporary and can be changed in data.
+strings = String

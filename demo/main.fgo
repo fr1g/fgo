@@ -1,0 +1,30 @@
+package main
+
+import (
+	"fmt"
+	"strconv"
+)
+
+@`
+// Raw Go is preserved exactly and can use the original fmt import.
+func shout(text string) string {
+	fmt.Println("raw:", text)
+	suffix := " again!"
+	return text + suffix
+}
+`@
+
+function parseInteger(text: string) returns (value: int) throws parseErr {
+	return Text.ToInteger(text)
+}
+
+function main() {
+	let message = "Hello, FGO!"
+	Format.PrintLine(shout(message))
+
+	let number = parseInteger("40")
+	catch number as numberErr {
+		panic(numberErr)
+	}
+	Format.PrintLine(number)
+}

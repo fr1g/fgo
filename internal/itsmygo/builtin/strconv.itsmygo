@@ -1,0 +1,5 @@
+// strconv becomes Text so calls read like text conversion helpers.
+// Formal existing names such as ParseInt and FormatInt are kept unchanged.
+strconv = Text
+Atoi = ToInteger
+Itoa = ToString

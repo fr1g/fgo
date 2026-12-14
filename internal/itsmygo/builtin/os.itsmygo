@@ -1,0 +1,13 @@
+// os becomes OS. Formal names such as RemoveAll, ReadFile and WriteFile stay.
+os = OS
+Getenv = GetEnvironmentVariable
+Setenv = SetEnvironmentVariable
+LookupEnv = LookupEnvironmentVariable
+Environ = EnvironmentVariables
+Mkdir = CreateDirectory
+MkdirAll = CreateDirectories
+MkdirTemp = CreateTemporaryDirectory
+CreateTemp = CreateTemporaryFile
+Getwd = GetWorkingDirectory
+Chdir = ChangeDirectory
+Getpid = GetProcessId

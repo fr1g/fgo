@@ -1,0 +1,390 @@
+# 与 Go 的差异
+
+下面按“Go → FGO”列出主要差异。细节见对应章节。
+
+## 总表
+
+| Go | FGO |
+|---|---|
+| `.go` | `.fgo` |
+| `func` | `function`（也接受 `func`） |
+| `chan` | `channel`（也接受 `chan`） |
+| `:=` | `let` |
+| `if err != nil` | `catch` |
+| `(value, error)` | `returns ... throws` |
+| `nil` | `null` |
+| `[N]T` | `T[N]` |
+| `[]T` | `T[]` 或 `T/[]` |
+| `var name T` | `var T name` 或 `var name: T` |
+| `func f(x int)` | `function f(x: int)` 或 `function f(int x)` |
+| `func f[T any]` | `function f<T: any>` |
+| `Foo[T]` | `from Foo<T>` |
+| `struct` + embedding + interface assertion | `class` / `servantof` / `realize` |
+| 手动调用嵌入字段方法 | `commandspell.Method()` |
+| `x.(T)` | `x is T`（布尔检查） |
+| `if v, ok := <-ch; ok` | `if using (v, ok = <-ch)` |
+| `defer func() { ... }()` | `predict { ... }` |
+| `fmt.Println` | `Format.PrintLine` |
+| `strconv.Atoi` | `Text.ToInteger` |
+| `strings.ToUpper` | `String.ToUpper` |
+| `import "fmt"` | `import "fmt"` 或 `import { Format }` |
+
+### 关键字
+
+以下展示了Go和FGO使用的关键字。
+
+| 关键字 | 所属 | 关键字 | 所属 |
+|---|---|---|---|
+| `break` | Go | `break` | FGO |
+| `case` | Go | `case` | FGO |
+| `chan` | Go | `chan` | FGO |
+| `const` | Go | `const` | FGO |
+| `continue` | Go | `continue` | FGO |
+| `default` | Go | `default` | FGO |
+| `defer` | Go | `defer` | FGO |
+| `else` | Go | `else` | FGO |
+| `fallthrough` | Go | `fallthrough` | FGO |
+| `for` | Go | `for` | FGO |
+| `func` | Go | `func` | FGO |
+| `go` | Go | `go` | FGO |
+| `goto` | Go | `goto` | FGO |
+| `if` | Go | `if` | FGO |
+| `import` | Go | `import` | FGO |
+| `interface` | Go | `interface` | FGO |
+| `map` | Go | `map` | FGO |
+| `package` | Go | `package` | FGO |
+| `range` | Go | `range` | FGO |
+| `return` | Go | `return` | FGO |
+| `select` | Go | `select` | FGO |
+| `struct` | Go | `struct` | FGO |
+| `switch` | Go | `switch` | FGO |
+| `type` | Go | `type` | FGO |
+| `var` | Go | `var` | FGO |
+|  |  | `function` | FGO |
+|  |  | `channel` | FGO |
+|  |  | `let` | FGO |
+|  |  | `catch` | FGO |
+|  |  | `as` | FGO |
+|  |  | `returns` | FGO |
+|  |  | `throws` | FGO |
+|  |  | `throwable` | FGO |
+|  |  | `void` | FGO |
+|  |  | `while` | FGO |
+|  |  | `predict` | FGO |
+|  |  | `null` | FGO |
+|  |  | `from` | FGO |
+|  |  | `using` | FGO |
+|  |  | `is` | FGO |
+|  |  | `class` | FGO |
+|  |  | `servantof` | FGO |
+|  |  | `realize` | FGO |
+|  |  | `commandspell` | FGO |
+
+::: warning
+“所属”表示该关键字属于哪一套源码语法。Go 关键字也属于 FGO；右侧多出的部分是 FGO 新增或上下文关键字。`function`/`func`、`channel`/`chan`、`throws`/`throwable` 都落到同一套 Go 语义；文档推荐长写或 `throws`。
+:::
+
+::: warning
+`nil` 不是 Go 关键字，而是预声明标识符，所以没有放进上面的关键字表；FGO 明确禁止它，统一改用 `null`。
+:::
+
+```fgo
+function main() {
+    var input: channel int = make(channel int)
+    _ = input
+}
+```
+
+`function` 与 `func`、`channel` 与 `chan` 都可用，但长写是推荐形式。
+
+## let 和 catch
+
+Go：
+
+```go
+value, err := strconv.Atoi("42")
+if err != nil {
+    panic(err)
+}
+```
+
+FGO：
+
+```fgo
+let value = Text.ToInteger("42")
+catch value as err {
+    panic(err)
+}
+```
+
+`let` 是 `:=` 的替代，`:=` 在 FGO 中是错误。`catch` 只支持紧跟在只声明一个变量的 `let` 后面。
+
+## 返回值
+
+Go：
+
+```go
+func parse(text string) (int, error)
+```
+
+FGO：
+
+```fgo
+function parse(text: string) returns int throws
+```
+
+`throws` 和 `throwable` 都接受；推荐 `throws`，更符合英语语法。
+
+支持的写法：
+
+```fgo
+function f() throws
+function f() returns (int) throws
+function f() returns (int, string) throws
+function f() returns void
+function f() void throws
+```
+
+命名 error：
+
+```fgo
+function parse(text: string) returns (value: int) throws err {
+    let parsed, parseErr = Text.ToInteger(text)
+    value = parsed
+    err = parseErr
+    return
+}
+```
+
+::: warning
+命名 error 是 Go 命名结果，不会自动透传内部调用的 error。
+:::
+
+## null
+
+FGO 写 `null`，生成 Go 的 `nil`：
+
+```fgo
+var value: any = null
+```
+
+`.fgo` 里出现 `nil` 会报错。
+
+## 数组和切片
+
+```fgo
+let values = int/[]{1, 2, 3}
+let fallback = int[]{1, 2, 3}
+let fixed = int[3]{1, 2, 3}
+```
+
+- `T[]` / `T/[]`：切片。
+- `T[N]`：固定数组。
+- 数组长度支持数字、常量标识符和 `...`；泛型实例化使用 `from`，不会与方括号数组混淆。
+
+## 类型声明
+
+Go：
+
+```go
+var name string
+var count int = 1
+```
+
+FGO：
+
+```fgo
+var name: string
+var count: int = 1
+// 或
+var string name
+var int count = 1
+// 共享类型
+var string first, string last
+var (first, last): string
+
+var (
+    count: int = 1
+    name: string = "fgo"
+)
+```
+
+类型只作用于紧邻的名字；`var string first, last` 不允许让 `last` 也变成 string。括号名字组只用于无初始化器；初始化用 `[a, b]: T = [...]` 解构。
+
+冒号只绑定紧邻名字：
+
+```fgo
+var a, b: string    // 只有 b 是 string
+```
+
+函数/方法参数必须逐项显式：
+
+```fgo
+function f(first: string, last: string)
+function f(string first, string last)
+```
+
+禁止：
+
+```fgo
+function f(string first, last)
+```
+
+## 解构
+
+```fgo
+let [first, second] = [10, "ten"]
+const [left, right]: string = ["a", "b"]
+var [x, y]: int = [1, 2]
+```
+
+顶层元组解构支持 rest 和默认值；真实数组/切片变量解构、嵌套模式、对象解构仍未完成。
+
+## 泛型
+
+定义使用尖括号：
+
+```fgo
+type Box<T: any> struct {
+    Value: T
+}
+
+function identity<T: any>(value: T) returns (out: T) {
+    out = value
+    return
+}
+```
+
+实例化使用 `from`：
+
+```fgo
+let same = from identity<int>(1)
+let box = from Box<string>{Value: "x"}
+```
+
+嵌套泛型需要括号：
+
+```fgo
+from Box<(Box<int>)>
+type Holder<T: (Box<int>)> struct{}
+```
+
+## 假 class
+
+```fgo
+type Greeter interface {
+    Greet() string
+}
+
+class Go {
+    Name: string
+    function Greet() returns (string) {
+        return "hello " + self.Name
+    }
+}
+
+class Saber servantof Go realize Greeter {
+    Rank: int
+    function Greet() returns (string) {
+        return commandspell.Greet() + "!"
+    }
+}
+```
+
+- `class` 生成 struct + 方法 + 构造函数。
+- `servantof` 生成 Go 匿名字段嵌入，不是虚继承。
+- `realize` 生成编译期接口断言。
+- `commandspell` 生成显式基类方法调用。
+- receiver 统一为 `self`。
+::: warning
+`servantof` 是 Go embedding，不是虚继承；没有 vtable、构造函数链和动态分派。
+:::
+
+- 详细语义见 [假 class](../CLASSES.md)。
+
+## 控制结构
+
+```fgo
+while (index < 3) {
+    index = index + 1
+}
+
+for (let index = 0; index < 3; index++) {
+}
+
+if (index > 0) {
+}
+```
+
+`while` 是 `for` 的别名；`for`、`if`、`while`、`switch` 的头部允许 `()`。
+
+## 类型断言、using、predict
+
+```fgo
+if value is string {
+}
+
+if using (value, ok = mapping[key]) {
+}
+
+if using (recovered = recover()) {
+}
+
+predict {
+    if using (recovered = recover()) {
+        Format.PrintLine("recovered", recovered)
+    }
+}
+```
+
+::: warning
+`is` 是布尔检查，不绑定断言值；`using` 的两变量形式以第二个变量为条件，一变量形式生成 `!= nil`。
+:::
+
+- `is` 是布尔检查，不绑定断言值。
+- `using` 两变量时第二个是条件，一变量时条件是 `!= nil`。
+- `predict` 生成 `defer func() { ... }()`。
+
+## 导入
+
+普通路径导入仍然可用：
+
+```go
+import "fmt"
+```
+
+FGO 名称导入：
+
+```fgo
+import {
+    Format,
+    String,
+    @"strconv",
+}
+```
+
+- 裸名字通过 itsmygo 解析。
+- `@"path"` 是原生 Go 路径。
+- 最终 import path 仍是 `fmt`、`strings`、`strconv`，wrapper 在 `.gengo` 中生成。
+
+## 标准库
+
+| Go | FGO |
+|---|---|
+| `fmt.Println` | `Format.PrintLine` |
+| `fmt.Sprintf` | `Format.FormatText` |
+| `fmt.FormatString` | 保持 `Format.FormatString` |
+| `strings.ToUpper` | `String.ToUpper` |
+| `strconv.Atoi` | `Text.ToInteger` |
+| `strconv.Itoa` | `Text.ToString` |
+| `strconv.ParseInt` | 保持 `Text.ParseInt` |
+| `os.RemoveAll` | 保持 `OS.RemoveAll` |
+
+命名原则是语义优先；已经正式的 Go 名字不为了统一而强行改。
+
+## 构建
+
+- `.fgo` 不直接交给 Go 编译器，先生成 `.gengo/`。
+- `.gengo` 是临时影子模块，已忽略。
+- 可用 `fgo run/build/test`、`fgo task`。
+- 可通过 `go tool fgo` 运行，项目无需放二进制。

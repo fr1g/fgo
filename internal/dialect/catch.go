@@ -1,0 +1,142 @@
+package dialect
+
+import (
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/scanner"
+	"go/token"
+)
+
+/// Agent:::resolveCatches pair catch placeholders with their let statements
+func resolveCatches(filename string, source []byte, catches []catchPlaceholder) ([]byte, error) {
+	if len(catches) == 0 {
+		return source, nil
+	}
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, filename, source, 0)
+	if err != nil {
+		return nil, catchParseError(filename, err)
+	}
+	byMarker := make(map[string]catchPlaceholder, len(catches))
+	for _, placeholder := range catches {
+		byMarker[placeholder.Marker] = placeholder
+	}
+	handled := make(map[string]bool, len(catches))
+	usedAssignments := map[token.Pos]bool{}
+	edits := make([]Edit, 0, len(catches)*2)
+	var processErr error
+
+	processList := func(statements []ast.Stmt) {
+		if processErr != nil {
+			return
+		}
+		for index, statement := range statements {
+			ifStmt, ok := statement.(*ast.IfStmt)
+			if !ok {
+				continue
+			}
+			condition, ok := ifStmt.Cond.(*ast.Ident)
+			if !ok {
+				continue
+			}
+			placeholder, ok := byMarker[condition.Name]
+			if !ok {
+				continue
+			}
+			if handled[placeholder.Marker] {
+				processErr = &Error{File: filename, Line: fset.Position(ifStmt.Pos()).Line, Msg: "catch was already handled"}
+				return
+			}
+			if index == 0 {
+				processErr = &Error{File: filename, Line: fset.Position(ifStmt.Pos()).Line, Msg: "catch must directly follow a let statement"}
+				return
+			}
+			assignment, ok := statements[index-1].(*ast.AssignStmt)
+			if !ok || assignment.Tok != token.DEFINE {
+				processErr = &Error{File: filename, Line: fset.Position(ifStmt.Pos()).Line, Msg: "catch must directly follow a let statement"}
+				return
+			}
+			if len(assignment.Lhs) != 1 {
+				processErr = &Error{File: filename, Line: fset.Position(ifStmt.Pos()).Line, Msg: "catch requires a single-variable let"}
+				return
+			}
+			lhs, ok := assignment.Lhs[0].(*ast.Ident)
+			if !ok {
+				processErr = &Error{File: filename, Line: fset.Position(ifStmt.Pos()).Line, Msg: "catch requires a let variable name"}
+				return
+			}
+			if lhs.Name != placeholder.Binding {
+				processErr = &Error{
+					File: filename,
+					Line: fset.Position(ifStmt.Pos()).Line,
+					Msg:  fmt.Sprintf("catch binds %q but the preceding let declares %q", placeholder.Binding, lhs.Name),
+				}
+				return
+			}
+			if usedAssignments[assignment.Pos()] {
+				processErr = &Error{File: filename, Line: fset.Position(ifStmt.Pos()).Line, Msg: "a let statement can only have one catch block"}
+				return
+			}
+			if placeholder.ErrorName == "_" {
+				processErr = &Error{File: filename, Line: fset.Position(ifStmt.Pos()).Line, Msg: "catch error variable must not be blank"}
+				return
+			}
+			if placeholder.ErrorName == lhs.Name {
+				processErr = &Error{File: filename, Line: fset.Position(ifStmt.Pos()).Line, Msg: "catch error variable must differ from the bound value"}
+				return
+			}
+			if len(assignment.Rhs) != 1 {
+				processErr = &Error{File: filename, Line: fset.Position(assignment.Pos()).Line, Msg: "catch requires a single-value expression that returns (value, error)"}
+				return
+			}
+			lhsEnd := offsetInFile(fset, lhs.End())
+			headerStart := offsetInFile(fset, ifStmt.If)
+			headerEnd := offsetInFile(fset, ifStmt.Body.Lbrace) + 1
+			edits = append(edits,
+				Edit{Start: lhsEnd, End: lhsEnd, Replace: []byte(", " + placeholder.ErrorName)},
+				Edit{Start: headerStart, End: headerEnd, Replace: []byte("if " + placeholder.ErrorName + " != nil {")},
+			)
+			handled[placeholder.Marker] = true
+			usedAssignments[assignment.Pos()] = true
+		}
+	}
+
+	ast.Inspect(file, func(node ast.Node) bool {
+		if processErr != nil {
+			return false
+		}
+		switch typed := node.(type) {
+		case *ast.BlockStmt:
+			processList(typed.List)
+		case *ast.CaseClause:
+			processList(typed.Body)
+		case *ast.CommClause:
+			processList(typed.Body)
+		}
+		return processErr == nil
+	})
+	if processErr != nil {
+		return nil, processErr
+	}
+	for _, placeholder := range catches {
+		if !handled[placeholder.Marker] {
+			return nil, &Error{File: filename, Line: placeholder.Line, Msg: "catch must directly follow a let statement"}
+		}
+	}
+	return applyEdits(source, edits), nil
+}
+
+/// Agent:::catchParseError convert a parser error into a dialect error
+func catchParseError(filename string, err error) error {
+	if list, ok := err.(scanner.ErrorList); ok && len(list) > 0 {
+		first := list[0]
+		return &Error{File: filename, Line: first.Pos.Line, Column: first.Pos.Column, Msg: first.Msg}
+	}
+	return &Error{File: filename, Msg: err.Error()}
+}
+
+/// Agent:::offsetInFile convert a token position to a byte offset
+func offsetInFile(fset *token.FileSet, pos token.Pos) int {
+	return fset.File(pos).Offset(pos)
+}

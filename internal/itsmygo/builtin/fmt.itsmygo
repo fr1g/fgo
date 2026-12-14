@@ -1,0 +1,19 @@
+// fmt uses the FGO package qualifier Format.
+fmt = Format
+Printf = PrintFormat
+Println = PrintLine
+Errorf = ErrorFormat
+Sprintf = FormatText
+Sprint = FormatValue
+Sprintln = FormatLine
+Fprintf = WriteFormat
+Fprint = WriteTo
+Fprintln = WriteLine
+Sscan = ScanText
+Sscanf = ScanTextFormat
+Sscanln = ScanTextLine
+Fscan = Read
+Fscanf = ReadFormat
+Fscanln = ReadLine
+Appendf = AppendFormat
+Appendln = AppendLine

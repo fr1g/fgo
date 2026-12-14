@@ -1,0 +1,322 @@
+# itsmygo 对照表规范
+
+`itsmygo` 是 FGO 的库名称对照表系统。名字来自 “index tool of semantic yarn of GO”，也向同名作品致意。
+
+它解决两个问题：
+
+1. 给标准库包和成员指定 FGO 限定符/成员名。
+2. 用一个可模块化、可覆盖、可校验的目录结构维护这些规则。
+
+## 1. 方向
+
+规则方向：
+
+```text
+Go 原名 = FGO 新名
+```
+
+例如：
+
+```text
+*.Println = *.PrintLine
+strings = String
+strconv = Text
+Atoi = ToInteger
+Itoa = ToString
+```
+
+- `Println` 是 Go 原名，`PrintLine` 是 FGO 名。
+- `Atoi` 是 `strconv.Atoi` 的原名，`ToInteger` 是 FGO 名。
+- 生成 wrapper 时，右侧名字成为 wrapper 暴露的名字。
+- 转译 FGO 源码时，转译器也接受左侧原名，并把它改写成右侧新名。
+
+## 2. 语法
+
+### 2.1 基本形式
+
+```text
+左 = 右
+```
+
+- 一行一条规则。
+- 左右两侧是点号分隔的标识符。
+- `*` 只能作为完整限定段，且左右两侧 `*` 数量必须相同。
+- 成员段（最后一段）不能是 `*`。
+- 首版最多一个包限定段；类型方法规则（两段以上，如 `Time.Time.Format`）暂不支持。
+- `//` 开始行内注释，直到行尾。
+- 空行忽略。
+- 支持 CRLF。
+- 换行敏感：不支持续行；一行出现多个规则是错误。
+- 同一文件内重复左侧/右侧且映射不同会报错；相同映射去重。
+
+### 2.2 包重命名
+
+包重命名写成裸规则：
+
+```text
+fmt = Format
+strings = String
+strconv = Text
+```
+
+判断方式：裸规则的左侧等于该包真实 Go 包名（来自 `go/types`）时，它是一条包重命名规则。
+
+这能正确处理 import 路径与包名不一致的情况，例如 `math/rand/v2` 的包名是 `rand`。
+
+### 2.3 成员重命名
+
+包文件中的其他规则是成员规则：
+
+```text
+Atoi = ToInteger
+Println = PrintLine
+```
+
+也可以带限定符，限定符用于阅读校验：
+
+```text
+strconv.Atoi = Text.ToInteger
+fmt.Println = Format.PrintLine
+```
+
+成员规则会同时应用到：
+
+- wrapper 生成：将 `strconv.Atoi` 暴露为 `Text.ToInteger`；
+- 源码转译：`Atoi` 和 `ToInteger` 都可用，最终都指向 wrapper 的 `ToInteger`。
+
+### 2.4 全局规则
+
+`core.itsmygo` 是全局规则文件，只能写 `*.Member = *.Member`：
+
+```text
+*.Println = *.PrintLine
+*.Printf = *.PrintFormat
+*.Errorf = *.ErrorFormat
+```
+
+这些规则对所有被 wrapper 覆盖的标准库包生效；包内没有对应符号时跳过。
+
+## 3. 目录对应
+
+表文件路径镜像 Go import path：
+
+```text
+internal/itsmygo/builtin/core.itsmygo
+internal/itsmygo/builtin/fmt.itsmygo
+internal/itsmygo/builtin/strings.itsmygo
+internal/itsmygo/builtin/strconv.itsmygo
+internal/itsmygo/builtin/net/http.itsmygo
+internal/itsmygo/builtin/path/filepath.itsmygo
+```
+
+项目覆盖表放在项目根：
+
+```text
+<项目根>/itsmygo/core.itsmygo
+<项目根>/itsmygo/fmt.itsmygo
+<项目根>/itsmygo/strconv.itsmygo
+<项目根>/itsmygo/net/http.itsmygo
+```
+
+加载顺序：
+
+1. 内置表（priority 0）。
+2. 项目表（priority 1）。
+
+同名 import path 的表会合并；同一左侧或同一右侧冲突时，项目规则优先。最终仍要做唯一性校验。
+
+`--itsmygo <dir>` 可以把项目覆盖表目录指到别处。
+
+### 3.1 覆盖示例
+
+只想把 `strconv.Atoi` 改成 `AsInteger`：
+
+```text
+// <项目根>/itsmygo/strconv.itsmygo
+strconv = Text
+Atoi = AsInteger
+```
+
+如果要保留内置的 `Itoa = ToString`，不需要重复写；项目表与内置表合并。
+
+如果项目规则制造冲突，例如：
+
+```text
+Atoi = ParseInt
+```
+
+会报错，因为 `strconv.ParseInt` 已存在且正式；最终名字 `ParseInt` 会同时属于两个符号。
+
+## 4. 当前内置覆盖
+
+首版覆盖 25 个高频标准库包。`strings -> String`、`strconv -> Text` 是临时映射，后续只改表即可调整。
+
+| Go import path | FGO 限定符 |
+|---|---|
+| fmt | Format |
+| strings | String |
+| strconv | Text |
+| os | OS |
+| io | IO |
+| errors | Errors |
+| sort | Sort |
+| time | Time |
+| math | Math |
+| bytes | Bytes |
+| bufio | BufferedIO |
+| path | Path |
+| path/filepath | FilePath |
+| net/http | HTTP |
+| net/url | URL |
+| encoding/json | JSON |
+| log | Log |
+| flag | Flag |
+| context | Context |
+| sync | Sync |
+| unicode | Unicode |
+| unicode/utf8 | UTF8 |
+| math/rand | Random |
+| crypto/rand | SecureRandom |
+| os/exec | Process |
+
+### 4.1 `core.itsmygo`
+
+```text
+*.Println = *.PrintLine
+*.Printf = *.PrintFormat
+*.Errorf = *.ErrorFormat
+*.Fatalln = *.FatalLine
+*.Fatalf = *.FatalFormat
+*.Panicln = *.PanicLine
+*.Panicf = *.PanicFormat
+```
+
+### 4.2 `fmt.itsmygo`
+
+```text
+fmt = Format
+Printf = PrintFormat
+Println = PrintLine
+Errorf = ErrorFormat
+Sprintf = FormatText
+Sprint = FormatValue
+Sprintln = FormatLine
+Fprintf = WriteFormat
+Fprint = WriteTo
+Fprintln = WriteLine
+Sscan = ScanText
+Sscanf = ScanTextFormat
+Sscanln = ScanTextLine
+Fscan = Read
+Fscanf = ReadFormat
+Fscanln = ReadLine
+Appendf = AppendFormat
+Appendln = AppendLine
+```
+
+保留：`fmt.Print`、`fmt.Append`、`fmt.FormatString` 等正式名。
+
+### 4.3 `strings.itsmygo`
+
+```text
+strings = String
+```
+
+`ToUpper`、`ToLower`、`Fields`、`Split` 等已符合 formal 要求，不改。
+
+### 4.4 `strconv.itsmygo`
+
+```text
+strconv = Text
+Atoi = ToInteger
+Itoa = ToString
+```
+
+保留：`strconv.ParseInt`、`strconv.FormatInt`、`strconv.ParseFloat`、`strconv.FormatFloat`、`strconv.Quote` 等。
+
+### 4.5 `os.itsmygo`
+
+```text
+os = OS
+Getenv = GetEnvironmentVariable
+Setenv = SetEnvironmentVariable
+LookupEnv = LookupEnvironmentVariable
+Environ = EnvironmentVariables
+Mkdir = CreateDirectory
+MkdirAll = CreateDirectories
+MkdirTemp = CreateTemporaryDirectory
+CreateTemp = CreateTemporaryFile
+Getwd = GetWorkingDirectory
+Chdir = ChangeDirectory
+Getpid = GetProcessId
+```
+
+保留：`os.RemoveAll`、`os.Remove`、`os.ReadFile`、`os.WriteFile`、`os.Open`、`os.Create`、`os.Rename`、`os.Stat` 等。
+
+其余包首版只做包名拉直；成员规则可以纯数据扩展。
+
+## 5. 命名冲突处理
+
+原则：先看原 API 语义；已符合 formal 要求的名字保持不动；只给非正式名换短而清晰的新名；冲突时改非正式名，绝不重命名正式 API。
+
+| 冲突 | 处理 |
+|---|---|
+| `Atoi = ParseInt` 与 `strconv.ParseInt` 冲突 | 保留 `ParseInt`；`Atoi = ToInteger`（备选 `ParseInteger`、`AsInteger`） |
+| `Itoa = FormatInt` 与 `strconv.FormatInt` 冲突 | 保留 `FormatInt`；`Itoa = ToString` |
+| `Sprintf = FormatString` 与 `fmt.FormatString` 冲突 | 保留 `FormatString`；`Sprintf = FormatText` |
+| 改名后与同包未改名符号重名 | 最终名字唯一性校验报错；改非正式名 |
+| 两条规则映射到同一新名 | 唯一性校验报错 |
+| 同文件两个包接受同一限定符 | 转译时报错，要求改用别名或不同包名 |
+
+`fgo explain` 可以查询任意规则：
+
+```text
+$ fgo explain Text.ToInteger
+Text.ToInteger
+  Go: strconv.Atoi
+  Package: strconv = Text (builtin/strconv.itsmygo:3)
+  Rule: Atoi = ToInteger (builtin/strconv.itsmygo:4)
+
+$ fgo explain Text.ParseInt
+Text.ParseInt
+  Go: strconv.ParseInt
+  Package: strconv = Text (builtin/strconv.itsmygo:3)
+  Rule: none (formal name kept)
+
+$ fgo explain Text.Atoi
+Text.Atoi was renamed to Text.ToInteger
+  Rule: Atoi = ToInteger (builtin/strconv.itsmygo:4)
+```
+
+## 6. Wrapper 如何消费表
+
+- 对每个被 import 的标准库包，读取合并后的表。
+- 读取真实 Go 包导出符号（`go/types`）。
+- 对每个导出符号计算最终 FGO 名：有规则用右侧，无规则用原名。
+- 生成 `.gengo/fgo_std/<import path>/wrap.go`：
+  - 非泛型函数：`var NewName = src.OrigName`。
+  - 泛型函数：生成带类型参数的转发函数。
+  - 类型：别名。
+  - 常量、变量：重新声明。
+- wrapper 内部 import 原始包，使用 `src` 别名。
+
+转译器再把源码中的 import 路径改为 wrapper 路径，并给 wrapper 一个内部别名（如 `fgo_fmt`），避免与源码标识符冲突。
+
+## 7. 校验
+
+构建前会校验：
+
+- 具名规则左侧必须是包的真实导出成员。
+- FGO 成员名必须是导出标识符。
+- 包限定符必须是合法 Go 标识符，不能是关键字、`main`、`init`。
+- 每个包的最终 FGO 名唯一。
+- 方法规则、非法通配符、空规则、重复 `=` 都会报错。
+- 非标准库包表当前不支持。
+
+## 8. 扩展建议
+
+- 新增成员规则优先写进对应 import path 的表文件。
+- 成员名保持 PascalCase，避免缩写。
+- 已经清晰的 Go 名不要为了“风格统一”而重命名。
+- 如果新名与现有符号冲突，先换新名，不要动正式 API。
+- 修改表后跑一次 `go test ./...`，确认符号存在性、最终名字唯一性和 wrapper 编译。

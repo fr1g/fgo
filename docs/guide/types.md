@@ -1,0 +1,184 @@
+# 类型系统
+
+## 数组和切片
+
+```text
+T/[]   -> []T
+T[]    -> []T
+T[N]   -> [N]T
+```
+
+```fgo
+let values = int/[]{1, 2, 3}
+let fixed = int[3]{1, 2, 3}
+var items: string/[] = string/[]{"a", "b"}
+```
+
+- `T[]` 和 `T/[]` 都是切片，`/` 是显式标记。
+- `T[N]` 是固定数组。
+- 数组长度当前支持数字和 `...`。
+- 旧 `[]T`/`[N]T` 在已接入类型解析的位置报错；表达式位置仍可能接受，见限制页。
+
+## var / const
+
+```fgo
+var total: int = 1
+var int count = 2
+const answer: int = 42
+
+var first: string, last: string = "a", "b"
+var int x, y = 3, 4
+```
+
+- type-first 与 colon 不能在同一行混用。
+- 冒号只绑定紧邻名字：
+  ```fgo
+  var a, b: string = "a", "b"
+  // a 推断，b 是 string
+  ```
+::: warning
+`var string a, b` 不会让 `b` 变成 string。共享类型必须重复类型或使用 `var (a, b): string`。
+:::
+
+- 类型只作用于紧邻的名字：
+  ```go
+  var string a, string b
+  var (a, b): string
+  ```
+- `var string a, b` 是错误写法；b 不会继承 string。
+- 括号名字组只用于无初始化器；初始化用 `[a, b]: T = [...]`。
+- 支持分组声明和多行单条声明：
+  ```fgo
+  var (
+      first: int = 1
+      second: string = "two"
+  )
+
+  var value: int =
+      42
+  ```
+- 没有类型且没有初始化器的名字报错。
+
+## 解构
+
+```fgo
+let [first, second] = [10, "ten"]
+let [count, label: string] = [20, "twenty"]
+var [x, y]: int = [1, 2]
+const [left, right]: string = ["a", "b"]
+```
+
+规则：
+
+- 等号左侧顶层 `[a, b]` 是绑定模式。
+- 同一行等号两侧的顶层 `[...]` 都是绑定。
+- 其他位置的 `[...]` 是数组字面量。
+- `[a, b]: T` 整体类型。
+- `[a, b: T]` 只有 b 显式类型。
+- `[a: T, b: U]` 逐项类型。
+- 支持元组的 rest 和默认值：
+  ```fgo
+  let [a, b = 2] = [1]
+  let [head, ...tail] = [1, 2, 3]
+  ```
+- 当前限制：真实数组/切片变量解构、嵌套模式、对象解构未完成。
+
+## 函数和方法
+
+```fgo
+function parse(text: string, base: int) returns (value: int) throws err
+function parse(string text, int base) returns (int value) throws err
+```
+
+- 参数/结果逐项显式类型。
+- 不允许 `Type first, last`。
+- 同一个参数/结果列表内风格一致。
+- receiver 按单个声明处理。
+- 函数字面量、函数类型同样处理。
+
+## 结构体字段
+
+```fgo
+type Person struct {
+    Name: string
+    Age:  int
+}
+```
+
+也支持 type-first：
+
+::: warning
+结构体字段同样遵守类型紧邻名字；`string First, Second` 不允许。
+:::
+
+```fgo
+type Pair struct {
+    string First
+    string Second
+}
+```
+
+旧 `Name string` 字段写法报错。
+
+## 接口方法
+
+```fgo
+type Reader interface {
+    Read(data: byte/[]) (count: int, err: error)
+    Close() error
+}
+```
+
+接口方法参数/结果遵循函数规则。
+
+## 泛型
+
+定义：
+
+```fgo
+type Box<T: any> struct {
+    Value: T
+}
+
+function identity<T: any>(value: T) returns (out: T) {
+    out = value
+    return
+}
+```
+
+- 定义使用 `<...>`。
+- 逐项写约束：`<T: any, U: comparable>` 或 `<any T, comparable U>`。
+- 禁止 `<T, U any>`。
+- 禁止 `[...]` 定义泛型参数。
+
+实例化：
+
+```fgo
+let same = from identity<int>(value)
+let box = from Box<string>{Value: "x"}
+var value: from Box<int>
+```
+
+嵌套：
+
+```fgo
+from Box<(Box<int>)>
+type Holder<T: (Box<int>)> struct{}
+```
+
+无括号 `>>` 会报错，提示加括号。
+
+## returns
+
+```fgo
+function parse(text: string) returns (
+    value: int,
+    err: error,
+) throws
+```
+
+多行结果列表逐项规范化，保持行数。
+
+## null
+
+FGO 使用 `null`，生成 Go 的 `nil`。

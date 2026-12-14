@@ -1,0 +1,9 @@
+// Global member rules applied to every wrapped standard library package.
+// One rule per line; // starts a trailing comment.
+*.Println = *.PrintLine
+*.Printf = *.PrintFormat
+*.Errorf = *.ErrorFormat
+*.Fatalln = *.FatalLine
+*.Fatalf = *.FatalFormat
+*.Panicln = *.PanicLine
+*.Panicf = *.PanicFormat

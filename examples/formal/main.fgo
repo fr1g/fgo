@@ -1,0 +1,50 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+)
+
+type Item struct {
+	Name:  string
+	Count: int
+}
+
+const [prefix, suffix]: string = ["[", "]"]
+
+var base: int = 10
+
+function build() returns (items: Item/[]) {
+	return Item/[]{
+		Item{Name: "alpha", Count: 2},
+		Item{Name: "beta", Count: 3},
+	}
+}
+
+function pick(items: Item/[], index: int) returns (item: Item) throws err {
+	if index < 0 || index >= len(items) {
+		err = errors.New("index out of range")
+		return
+	}
+	item = items[index]
+	return
+}
+
+function main() {
+	let [index, limit] = [0, 2]
+	let items = build()
+	let chosen = pick(items, index)
+	catch chosen as pickErr {
+		panic(pickErr)
+	}
+
+	let counts = map[string]int{"alpha": 1, "beta": 2}
+	if using (value, ok = counts[chosen.Name]) {
+		Format.PrintLine("map", value, ok)
+	}
+
+	let fixed = int[2]{1, 2}
+	let values = int/[]{index, limit}
+	Format.PrintLine(prefix+chosen.Name+suffix, chosen.Count+base)
+	Format.PrintLine("array", fixed, values)
+}

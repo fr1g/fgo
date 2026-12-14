@@ -1,0 +1,38 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+)
+
+@`
+// Raw Go is kept byte for byte, including := and func.
+func shout(text string) string {
+	suffix := "!"
+	return text + suffix
+}
+`@
+
+function parseInteger(text: string) returns int throws {
+	return Text.ToInteger(text)
+}
+
+function main() {
+	let name = String.ToUpper("fgo")
+	let number = parseInteger("40")
+	catch number as numberErr {
+		predict {
+			Format.PrintLine("fired predict")
+		}
+		panic(numberErr)
+	}
+	let wide, wideErr = Text.ParseInt("2a", 16, 64)
+	if wideErr != null {
+		panic(wideErr)
+	}
+	Format.PrintLine(shout(name), number+int(wide))
+	Format.PrintLine(Text.ToString(int(wide)))
+	Format.PrintLine("arguments:", len(OS.Args)-1)
+}

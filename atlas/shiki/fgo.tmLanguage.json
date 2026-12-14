@@ -1,0 +1,14 @@
+{
+  "displayName": "FGO",
+  "name": "fgo",
+  "scopeName": "source.fgo",
+  "patterns": [
+    {
+      "match": "\\b(function|channel|let|catch|as|returns|throwable|void|while|predict|null|from|using|is)\\b",
+      "name": "keyword.control.fgo"
+    },
+    {
+      "include": "source.go"
+    }
+  ]
+}

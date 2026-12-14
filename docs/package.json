@@ -1,0 +1,19 @@
+{
+  "name": "fgo-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "docs:dev": "vitepress dev",
+    "docs:build": "vitepress build",
+    "docs:preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "@shikijs/langs": "^2.5.0",
+    "vitepress": "^1.6.4"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/lang-go": "^6.0.1",
+    "codemirror": "^6.0.2"
+  }
+}
