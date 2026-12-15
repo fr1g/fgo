@@ -4,8 +4,29 @@
   "scopeName": "source.fgo",
   "patterns": [
     {
-      "match": "\\b(function|channel|let|catch|as|returns|throwable|void|while|predict|null|from|using|is)\\b",
+      "match": "\\b(function|channel|let|catch|as|returns|throwable|throws|void|while|predict|null|from|using|is|out|class|servantof|realize|commandspell)\\b",
       "name": "keyword.control.fgo"
+    },
+    {
+      "begin": "\\$`",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.begin.fgo"
+        }
+      },
+      "end": "`",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.end.fgo"
+        }
+      },
+      "name": "string.quoted.raw.template.fgo",
+      "patterns": [
+        {
+          "match": "\\$\\{[^}]*\\}",
+          "name": "variable.other.interpolation.fgo"
+        }
+      ]
     },
     {
       "match": "\\?\\?",

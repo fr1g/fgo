@@ -1,5 +1,8 @@
 // os becomes OS. Formal names such as RemoveAll, ReadFile and WriteFile stay.
 os = OS
+Stdin = Input
+Stdout = Output
+Stderr = ErrorOutput
 Getenv = GetEnvironmentVariable
 Setenv = SetEnvironmentVariable
 LookupEnv = LookupEnvironmentVariable

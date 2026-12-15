@@ -227,11 +227,7 @@ function main() {
     }
 }
 `)
-	prepared, err := Prepare("main.fgo", source)
-	if err != nil {
-		t.Fatalf("Prepare: %v", err)
-	}
-	text := string(prepared.Source)
+	text, _ := prepareAndParseGo(t, "main.fgo", source)
 	for _, expected := range []string{
 		`if err := useFunction(1, "x"); err != nil {`,
 		`if runErr := worker.Run(); runErr != nil {`,
@@ -243,8 +239,8 @@ function main() {
 	if strings.Contains(text, "catch ") {
 		t.Errorf("catch syntax leaked into prepared source:\n%s", text)
 	}
-	if countLines(source) != countLines(prepared.Source) {
-		t.Errorf("line count changed: %d -> %d", countLines(source), countLines(prepared.Source))
+	if countLines(source) != countLines([]byte(text)) {
+		t.Errorf("line count changed: %d -> %d", countLines(source), countLines([]byte(text)))
 	}
 }
 

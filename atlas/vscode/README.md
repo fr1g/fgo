@@ -5,11 +5,12 @@
 - `.fgo` 语法高亮
 - FGO 关键字补全
 - `??` 与三元表达式高亮（`keyword.operator.*.fgo`）及基础 snippet
+- `$` 模板字符串高亮（`string.quoted.raw.template.fgo` / `variable.other.interpolation.fgo`）
 - 词法级变量名补全
 - 函数、类型、class 名补全
 - 包名补全
 - `Format.` / `String.` 等已知包的成员补全
-- 基础符号 snippet：`()`、`{}`、`[]`、`""`、`` `...` ``、`` @`...`@ ``、`??`、带显式类型的 `var ... = cond ? a : b`
+- 基础符号 snippet：`()`、`{}`、`[]`、`""`、`` `...` ``、`` @`...`@ ``、`??`、带显式类型的 `var ... = cond ? a : b`、`` $`...` `` 模板字符串
 - 大小写不敏感匹配
 
 不做 IntelliSense、类型检查、跳转、重命名、诊断或 LSP。
@@ -51,3 +52,5 @@ npx @vscode/vsce package
 ## 原生块提示
 
 grammar 在 `@` 原样块内嵌入 `source.go`。如果安装了 Go 扩展，块内会使用 Go 语法高亮；没有 Go 扩展时，原样块可能只有外层 scope。
+
+补全包含 FGO 关键字（含 `out`、`import ... as ...` 别名）、`Format.ReadLine`、重命名后的 `fmt` 成员以及 `BufferIO`、`OS.Input`/`OS.Output`/`OS.ErrorOutput` 等映射。

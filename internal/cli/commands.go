@@ -114,6 +114,19 @@ func (a *App) commandInit(args []string) int {
 	if err := ensureGitignore(absolute, projectTemplate.Gitignore); err != nil {
 		return a.fail(err)
 	}
+	flagsDir := filepath.Join(absolute, ".fgo")
+	if err := os.MkdirAll(flagsDir, 0o755); err != nil {
+		return a.fail(err)
+	}
+	flagsPath := filepath.Join(flagsDir, "fgoflags")
+	if _, err := os.Stat(flagsPath); os.IsNotExist(err) {
+		if err := os.WriteFile(flagsPath, []byte("{\n  \"mode\": \"wild\"\n}\n"), 0o644); err != nil { // default project mode
+			return a.fail(err)
+		}
+		fmt.Fprintf(a.Stdout, "created %s\n", flagsPath)
+	} else if err != nil {
+		return a.fail(err)
+	}
 	fmt.Fprintln(a.Stdout, projectTemplate.NextHint)
 	return 0
 }
@@ -304,12 +317,18 @@ func (a *App) commandExplain(options GlobalOptions, args []string) int {
 			} else {
 				fmt.Fprintln(a.Stdout, "  Package: no rename")
 			}
-			if original == member {
-				fmt.Fprintln(a.Stdout, "  Rule: none (formal name kept)")
+			if rule, ok := plan.AliasRules[member]; ok {
+				fmt.Fprintf(a.Stdout, "  Rule: %s (%s)\n", rule.Text, rule.Source())
+			} else if original != member {
+				if rule, ok := plan.MemberRules[original]; ok {
+					fmt.Fprintf(a.Stdout, "  Rule: %s (%s)\n", rule.Text, rule.Source())
+				} else {
+					fmt.Fprintln(a.Stdout, "  Rule: none")
+				}
 			} else if rule, ok := plan.MemberRules[original]; ok {
 				fmt.Fprintf(a.Stdout, "  Rule: %s (%s)\n", rule.Text, rule.Source())
 			} else {
-				fmt.Fprintln(a.Stdout, "  Rule: none")
+				fmt.Fprintln(a.Stdout, "  Rule: none (formal name kept)")
 			}
 			return 0
 		}

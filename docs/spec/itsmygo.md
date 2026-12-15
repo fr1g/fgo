@@ -13,6 +13,7 @@
 
 ```text
 Go 原名 = FGO 新名
+Go 原名 += FGO 别名
 ```
 
 例如：
@@ -22,13 +23,14 @@ Go 原名 = FGO 新名
 strings = String
 strconv = Text
 Atoi = ToInteger
-Itoa = ToString
+ToUpper += Uppercase
+Atoi += ParseNumber
 ```
 
-- `Println` 是 Go 原名，`PrintLine` 是 FGO 名。
-- `Atoi` 是 `strconv.Atoi` 的原名，`ToInteger` 是 FGO 名。
-- 生成 wrapper 时，右侧名字成为 wrapper 暴露的名字。
-- 转译 FGO 源码时，转译器也接受左侧原名，并把它改写成右侧新名。
+- `=` 表示重命名：`Println` 是 Go 原名，`PrintLine` 是 FGO 名；`Atoi` 是 `strconv.Atoi` 的原名，`ToInteger` 是 FGO 名。
+- `+=` 表示创建别名：保留 Go 原名，同时生成右侧别名包装；任何用户模式（`wild`、`learner`、`pure`）下原名和别名都可用。
+- 生成 wrapper 时，`=` 右侧成为主导出名；`+=` 同时暴露原名和别名。
+- 转译 FGO 源码时，`=` 的原名在 `wild` 下改写为主名，在 `pure` 下仅允许正式主名；`+=` 的原名和别名在三种模式下都可用。
 
 ## 2. 语法
 
@@ -36,8 +38,10 @@ Itoa = ToString
 
 ```text
 左 = 右
+左 += 右
 ```
 
+- `=` 是重命名规则；`+=` 是别名规则（保留左侧原名并生成右侧别名包装）。
 - 一行一条规则。
 - 左右两侧是点号分隔的标识符。
 - `*` 只能作为完整限定段，且左右两侧 `*` 数量必须相同。
@@ -86,7 +90,7 @@ fmt.Println = Format.PrintLine
 
 ### 2.4 全局规则
 
-只有表目录顶层的 `core.itsmygo` 是全局规则文件，只能写 `*.Member = *.Member`。嵌套的 `net/core.itsmygo` 是普通包表。
+只有表目录顶层的 `core.itsmygo` 是全局规则文件，只能写 `*.Member = *.Member` 或 `*.Member += *.Member`。嵌套的 `net/core.itsmygo` 是普通包表。
 
 ```text
 *.Println = *.PrintLine
@@ -95,6 +99,21 @@ fmt.Println = Format.PrintLine
 ```
 
 这些规则对所有被 wrapper 覆盖的包生效；包内没有对应符号时跳过。包表里也可以写 `*.Member = *.Member`，但它只作用于该表对应的包。
+
+### 2.5 别名规则（`+=`）
+
+```text
+ToUpper += Uppercase
+Atoi += ParseNumber
+```
+
+- `+=` 保留左侧 Go 原名并生成右侧别名包装；任何模式下原名与别名都能在 FGO 源码中使用。
+- 例如 `strings.ToUpper += Uppercase` 会让 wrapper 同时导出 `ToUpper` 和 `Uppercase`，`String.ToUpper` 与 `String.Uppercase` 都可用。
+- 可以对同一原名叠加多条 `+=` 生成多个别名。
+- `+=` 也可以与同名的 `=` 规则并存：`=` 决定主名，`+=` 额外保留原名并追加别名，例如 builtin 的 `Atoi = ToInteger` 加上项目规则 `Atoi += ParseNumber` 后，wrapper 导出 `ToInteger`、`Atoi`、`ParseNumber`。
+- 全局规则也支持别名：`*.Old += *.New`。
+- 别名、主名和保留原名必须都是合法导出标识符；别名与同包其他导出、原始 Go 符号或已有 FGO 名称冲突时会报错。
+- `+=` 不支持包重命名规则；包级别名请在 FGO 源码中使用 `import { Package as Alias }`。
 
 ## 3. 目录对应
 
@@ -185,7 +204,7 @@ Greet = SayHello
 | time | Time |
 | math | Math |
 | bytes | Bytes |
-| bufio | BufferedIO |
+| bufio | BufferIO |
 | path | Path |
 | path/filepath | FilePath |
 | net/http | HTTP |
@@ -217,26 +236,30 @@ Greet = SayHello
 
 ```text
 fmt = Format
-Printf = PrintFormat
+Printf = PrintFormatted
 Println = PrintLine
-Errorf = ErrorFormat
+Errorf = ErrorFormatted
 Sprintf = FormatText
 Sprint = FormatValue
 Sprintln = FormatLine
-Fprintf = WriteFormat
-Fprint = WriteTo
+Fprintf = WriteFormatted
+Fprint = Write
 Fprintln = WriteLine
-Sscan = ScanText
-Sscanf = ScanTextFormat
-Sscanln = ScanTextLine
-Fscan = Read
-Fscanf = ReadFormat
-Fscanln = ReadLine
-Appendf = AppendFormat
+Scanf = ScanFormatted
+Scanln = ScanLine
+Sscan = CollectTextParsed
+Sscanf = CollectTextFormattedParsed
+Sscanln = CollectTextLineParsed
+Fscan = ReaderScan
+Fscanf = ReaderScanFormatted
+Fscanln = ReaderScanLine
+Appendf = AppendFormatted
 Appendln = AppendLine
 ```
 
-保留：`fmt.Print`、`fmt.Append`、`fmt.FormatString` 等正式名。
+保留：`fmt.Print`、`fmt.Scan`、`fmt.Append`、`fmt.FormatString` 等正式名。
+
+注意：`Format.ReadLine` 是 FGO 内置的提示输入助手（由 wrapper 生成，不是 Go `fmt` 的成员），在三种用户模式下都可用，详见[方言规范](/spec/index)。
 
 ### 4.3 `strings.itsmygo`
 
@@ -260,6 +283,9 @@ Itoa = ToString
 
 ```text
 os = OS
+Stdin = Input
+Stdout = Output
+Stderr = ErrorOutput
 Getenv = GetEnvironmentVariable
 Setenv = SetEnvironmentVariable
 LookupEnv = LookupEnvironmentVariable

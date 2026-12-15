@@ -88,7 +88,7 @@ const [a, b]: string = ["x", "y"]
 - `.go` 文件可共存。
 - raw block 逐字节保留。
 - raw block 内是原生 Go，使用原生 import。
-- `import { Format, @"strconv" }` 可以混用 FGO 名和原生路径。
+- `import { Format as F, @"strconv" }` 可以混用 FGO 名和原生路径；正式导入项之间必须用逗号分隔，可用 `as` 指定 FGO 别名。
 - 普通 import path 继续可用。
 
 ::: warning

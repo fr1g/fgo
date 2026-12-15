@@ -4,7 +4,7 @@ export const fgoKeywords = [
   'class', 'servantof', 'realize', 'commandspell',
   'function', 'channel', 'let', 'catch', 'as',
   'returns', 'throws', 'throwable', 'void',
-  'while', 'predict', 'null', 'from', 'using', 'is',
+  'while', 'predict', 'null', 'from', 'using', 'is', 'out',
   'var', 'const', 'type', 'struct', 'interface',
   'map', 'chan', 'func', 'select', 'switch', 'case',
   'default', 'defer', 'go', 'range', 'return', 'break',
@@ -17,7 +17,7 @@ export const fgoOperators = ['??']
 
 export const fgoPackages = [
   'Format', 'String', 'Text', 'OS', 'IO', 'Errors', 'Sort', 'Time',
-  'Math', 'Bytes', 'BufferedIO', 'Path', 'FilePath', 'HTTP', 'URL',
+  'Math', 'Bytes', 'BufferIO', 'Path', 'FilePath', 'HTTP', 'URL',
   'JSON', 'Log', 'Flag', 'Context', 'Sync', 'Unicode', 'UTF8',
   'Random', 'SecureRandom', 'Process',
 ]

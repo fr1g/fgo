@@ -1,6 +1,8 @@
 package main
 
-import "fmt"
+import {
+    Format
+}
 
 function main() {
     let message = "Hello, FGO!"

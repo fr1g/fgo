@@ -13,15 +13,17 @@ import "net/http"
 
 ```fgo
 import {
-    Format,
-    String,
+    Format as F,
+    BufferIO as Buffer,
     @"strconv",
 }
 ```
 
 - 裸名字通过 itsmygo 当前有效表解析为真实路径。
+- `Package as Alias` 指定 FGO 别名，别名必须是合法标识符；原生路径也可以写成 `@"path" as Alias`。别名和原 FGO 包名都可用于限定符。
 - `@"path"` 是显式原生路径；直接写 `"path"` 也可以。
-- 两种形式可以混用，重复路径会去重。
+- 正式导入项之间必须用逗号分隔；最后一项后可带或不带逗号，单个导入项不需要逗号。换行、空格和显式分号不能作为分隔符。
+- 两种形式可以混用，重复路径会去重；同一路径使用不同别名重复导入会报错。
 - FGO 包名必须在所有表中全局唯一；重复时连 import 别名也无法解决，只能修改对照表。
 - 原始 Go 包名冲突（例如 `math/rand` 与 `crypto/rand`）可以用别名或 FGO 包名区分；含原样块的文件必须至少给一个 import 加显式别名。
 - 未知 FGO 名会报错。裸名字解析会检查全部已加载的表，因此一个损坏或重名的表会影响所有 FGO 包名导入。
@@ -58,6 +60,16 @@ import (
 - 构建会跳过 `.gengo/`；`fgo init` 会把它加入 `.gitignore`，手工项目需要自行添加。
 - `fgo clean` 只删除带 `.fgo_shadow` 标记的 `.gengo`，不会删除手工创建的目录。
 - wrapper 中的包级变量是快照；泛型类型别名会跳过并给出警告。
+
+## 用户模式与配置
+
+项目行为由根目录 `.fgo/fgoflags`（JSON）控制：`{"mode":"pure"}`、`{"mode":"learner"}` 或 `{"mode":"wild"}`（默认；也接受 `level` 别名）。
+
+- `wild`：保持现状，可混用 FGO 与 Go 特性。
+- `pure`：只允许 FGO 形式导入和 FGO 正式名称；拒绝原生 Go 导入、`func`/`chan`、Go 原版包名/成员名；包装包只生成带明确 FGO 命名规则的符号；Go `@`...`` 原样块仅在翻译期产生警告。
+- `learner`：行为不变，但翻译期对 FGO 兜底/语法糖输出 Go 注意事项警告；警告不阻止构建。
+
+模式警告由 fgo CLI 以 `fgo: warning:` 输出到 stderr；配置损坏或模式未知会使转译失败。转译期出错时，错误位置之后会附带出错行的完整源码文本。
 
 ## 命令
 

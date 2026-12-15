@@ -4,10 +4,14 @@ import (
 	"bytes"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"go/scanner"
 	"go/token"
 	"sort"
+	"strings"
+
+	"github.com/fr1g/fgo/internal/fgoflags"
 )
 
 var keywordAliases = map[string]string{
@@ -35,22 +39,36 @@ type Prepared struct {
 	Filename string
 	Source   []byte
 	Blocks   []Block
+	Warnings []string
+}
+
+// PrepareOptions configure preprocessing behavior.
+type PrepareOptions struct {
+	Resolver ImportNameResolver
+	Mode     fgoflags.Mode
 }
 
 // Error is a dialect error with a source location.
 type Error struct {
-	File   string
-	Line   int
-	Column int
-	Msg    string
+	File     string
+	Line     int
+	Column   int
+	Msg      string
+	LineText string
 }
 
 /// Agent:::Error render a dialect error
 func (e *Error) Error() string {
+	var message string
 	if e.Column > 0 {
-		return fmt.Sprintf("%s:%d:%d: %s", e.File, e.Line, e.Column, e.Msg)
+		message = fmt.Sprintf("%s:%d:%d: %s", e.File, e.Line, e.Column, e.Msg)
+	} else {
+		message = fmt.Sprintf("%s:%d: %s", e.File, e.Line, e.Msg)
 	}
-	return fmt.Sprintf("%s:%d: %s", e.File, e.Line, e.Msg)
+	if e.LineText != "" {
+		message += "\n    " + e.LineText
+	}
+	return message
 }
 
 /// Agent:::Prepare rewrite FGO sugar so go/parser can read it
@@ -60,11 +78,35 @@ func Prepare(filename string, source []byte) (*Prepared, error) {
 
 /// Agent:::PrepareWithResolver prepare source with an FGO import resolver
 func PrepareWithResolver(filename string, source []byte, resolver ImportNameResolver) (*Prepared, error) {
+	return PrepareWithOptions(filename, source, PrepareOptions{Resolver: resolver})
+}
+
+/// Agent:::PrepareWithOptions prepare source with mode and resolver options
+func PrepareWithOptions(filename string, source []byte, options PrepareOptions) (prepared *Prepared, err error) {
+	defer func() {
+		var dialectErr *Error
+		if err != nil && errors.As(err, &dialectErr) && dialectErr.LineText == "" {
+			dialectErr.LineText = sourceLineText(source, dialectErr.Line)
+		}
+	}()
+	resolver := options.Resolver
+	mode := options.Mode
+	if mode == "" {
+		mode = fgoflags.ModeWild
+	}
 	masked, blocks, err := extractVerbatim(filename, source)
 	if err != nil {
 		return nil, err
 	}
-	withoutImportMarkers, err := stripNativeImportMarkers(filename, masked)
+	warnings := make([]string, 0)
+	if err := checkModeSource(filename, masked, blocks, mode, &warnings); err != nil {
+		return nil, err
+	}
+	withoutTemplates, templates, err := maskTemplateLiterals(filename, masked)
+	if err != nil {
+		return nil, err
+	}
+	withoutImportMarkers, err := stripNativeImportMarkers(filename, withoutTemplates)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +122,11 @@ func PrepareWithResolver(filename string, source []byte, resolver ImportNameReso
 	if err != nil {
 		return nil, err
 	}
-	withNull, err := rewriteNull(filename, withKeywords)
+	withOut, err := rewriteOutArguments(filename, withKeywords)
+	if err != nil {
+		return nil, err
+	}
+	withNull, err := rewriteNull(filename, withOut)
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +154,7 @@ func PrepareWithResolver(filename string, source []byte, resolver ImportNameReso
 	if err != nil {
 		return nil, err
 	}
-	withReturns, err := rewriteReturns(filename, withReturnTypes)
+	withReturns, err := rewriteReturns(filename, withReturnTypes, mode, &warnings)
 	if err != nil {
 		return nil, err
 	}
@@ -149,10 +195,14 @@ func PrepareWithResolver(filename string, source []byte, resolver ImportNameReso
 		return nil, err
 	}
 	withoutCatch = withFromRestored
+	withoutCatch, err = expandTemplateLiterals(filename, withoutCatch, templates)
+	if err != nil {
+		return nil, err
+	}
 	if countLines(source) != countLines(withoutCatch) {
 		return nil, &Error{File: filename, Msg: "internal error: preprocessing changed the line count"}
 	}
-	return &Prepared{Filename: filename, Source: withoutCatch, Blocks: blocks}, nil
+	return &Prepared{Filename: filename, Source: withoutCatch, Blocks: blocks, Warnings: warnings}, nil
 }
 
 /// Agent:::Restore replace verbatim markers with their original content
@@ -593,6 +643,18 @@ func markerNonce() string {
 		return "fallback"
 	}
 	return hex.EncodeToString(buffer)
+}
+
+/// Agent:::sourceLineText return the full source line for an error
+func sourceLineText(source []byte, line int) string {
+	if line < 1 {
+		return ""
+	}
+	lines := bytes.Split(source, []byte{'\n'})
+	if line > len(lines) {
+		return ""
+	}
+	return strings.TrimSuffix(string(lines[line-1]), "\r")
 }
 
 /// Agent:::countLines count newline characters

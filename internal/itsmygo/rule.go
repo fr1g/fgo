@@ -47,6 +47,7 @@ type Rule struct {
 	Text     string
 	Priority int
 	Global   bool
+	Alias    bool
 }
 
 /// Agent:::Source describe where a rule came from
@@ -85,14 +86,24 @@ func ParseTable(name string, data []byte, priority int, global bool) ([]Rule, er
 			continue
 		}
 
-		parts := strings.Split(line, "=")
-		if len(parts) != 2 {
-			return nil, &Error{File: name, Line: lineNumber, Msg: "expected exactly one '=' in rule"}
+		operatorIndex := strings.Index(line, "=")
+		if operatorIndex < 0 {
+			return nil, &Error{File: name, Line: lineNumber, Msg: "expected '=' or '+=' in rule"}
 		}
-		lhsText := strings.TrimSpace(parts[0])
-		rhsText := strings.TrimSpace(parts[1])
+		aliasRule := false
+		lhsPart := line[:operatorIndex]
+		rhsPart := line[operatorIndex+1:]
+		if operatorIndex > 0 && line[operatorIndex-1] == '+' {
+			aliasRule = true
+			lhsPart = line[:operatorIndex-1]
+		}
+		if strings.Contains(rhsPart, "=") {
+			return nil, &Error{File: name, Line: lineNumber, Msg: "expected exactly one rule operator in line"}
+		}
+		lhsText := strings.TrimSpace(lhsPart)
+		rhsText := strings.TrimSpace(rhsPart)
 		if lhsText == "" || rhsText == "" {
-			return nil, &Error{File: name, Line: lineNumber, Msg: "both sides of '=' must be non-empty"}
+			return nil, &Error{File: name, Line: lineNumber, Msg: "both sides of the rule must be non-empty"}
 		}
 
 		lhs, err := parsePattern(lhsText)
@@ -126,6 +137,7 @@ func ParseTable(name string, data []byte, priority int, global bool) ([]Rule, er
 			Text:     line,
 			Priority: priority,
 			Global:   global,
+			Alias:    aliasRule,
 		})
 	}
 	return rules, nil

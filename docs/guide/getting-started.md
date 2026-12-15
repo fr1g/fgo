@@ -99,13 +99,15 @@ fgo init --list-templates
 fgo init hello --template library --module example.com/hello
 ```
 
-- `minimal`：默认模板，生成 `main.fgo`、`go.mod`、`fgo.json` 和 `.gitignore`。
+- `minimal`：默认模板，生成 `main.fgo`、`go.mod`、`fgo.json`、`.gitignore` 和 `.fgo/fgoflags`。
 - `library`：生成可复用 FGO 包（`lib.fgo`）、测试（`lib_test.fgo`）和只包含 `build`、`test` 任务的 `fgo.json`，使用 `fgo run test` 运行测试。
 
 `fgo init` 创建：
 
 ```text
 hello/
+├── .fgo/
+│   └── fgoflags
 ├── go.mod
 ├── fgo.json
 ├── .gitignore
@@ -117,13 +119,17 @@ hello/
 ```fgo
 package main
 
-import "fmt"
+import {
+    Format
+}
 
 function main() {
     let message = "Hello, FGO!"
     Format.PrintLine(message)
 }
 ```
+
+`.fgo/fgoflags` 默认内容为 `{"mode": "wild"}`。用户模式通过该 JSON 文件配置为 `pure`、`learner` 或 `wild`，详见 [方言规范](/spec/index)。
 
 `go.mod` 只包含模块声明：
 
@@ -200,6 +206,22 @@ tool github.com/fr1g/fgo/cmd/fgo
 ```bash
 go tool fgo run .
 ```
+
+## 用户模式（`.fgo/fgoflags`）
+
+在项目根创建 `.fgo/fgoflags`：
+
+```json
+{
+  "mode": "pure"
+}
+```
+
+- `wild`（默认，缺失文件时也是它）：现状，FGO 与 Go 特性可混用。
+- `pure`：严格 FGO 模式；正式导入支持 `Package as Alias` 且项间必须用逗号分隔；拒绝 Go 原生导入、原生导入别名、`func`/`chan`、Go 原版包名/成员名；包装导出只保留有明确 FGO 命名规则的符号；遇到 Go `@`...`` 原样块仅在翻译期警告并继续保留编译。
+- `learner`：保留 FGO 兜底行为，但在翻译期用警告列出使用 Go 时会遇到的问题（`let`/`catch`/`throws`/`while`/`predict`/`using`/`is`/`out`/`null`/`from`/`class`、模板字符串插值转换、`??`/三元降级、自动补 `nil`/`return`、静默捕获 error 等）。
+
+非法 JSON 或未知模式会报错。`fgo init` 自动写入默认 `wild` 配置；兼容 `level` 字段作为 `mode` 的别名。
 
 ## 任务脚本
 

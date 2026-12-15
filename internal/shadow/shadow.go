@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/fr1g/fgo/internal/fgoflags"
 	"github.com/fr1g/fgo/internal/goload"
 	"github.com/fr1g/fgo/internal/itsmygo"
 	"github.com/fr1g/fgo/internal/transpile"
@@ -24,6 +25,7 @@ type Options struct {
 // Project describes one FGO source module.
 type Project struct {
 	Root       string
+	Mode       fgoflags.Mode
 	ModulePath string
 	TableDir   string
 	GengoDir   string
@@ -176,6 +178,11 @@ func readGoMod(goBinary, root string) (string, []Replace, error) {
 
 /// Agent:::Prepare build a fresh .gengo shadow module
 func (p *Project) Prepare(registry *itsmygo.Registry) (build *Build, err error) {
+	mode, err := fgoflags.Load(p.Root)
+	if err != nil {
+		return nil, err
+	}
+	p.Mode = mode
 	if err := p.checkReservedNames(); err != nil {
 		return nil, err
 	}
@@ -360,6 +367,7 @@ func (p *Project) transpileAll(destination string, registry *itsmygo.Registry, w
 		return 0, 0, err
 	}
 	context := transpile.NewContextWithImporter(p.ModulePath, registry, loader)
+	context.Mode = p.Mode
 	for _, sourcePath := range files {
 		source, err := os.ReadFile(sourcePath)
 		if err != nil {
@@ -386,6 +394,7 @@ func (p *Project) transpileAll(destination string, registry *itsmygo.Registry, w
 		if err != nil {
 			return 0, 0, err
 		}
+		*warnings = append(*warnings, result.Warnings...)
 		if err := os.WriteFile(tempPath, result.Source, 0o644); err != nil {
 			return 0, 0, err
 		}

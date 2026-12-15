@@ -77,3 +77,35 @@ func TestPatternAccessors(t *testing.T) {
 		t.Fatalf("qualifier = %q", got)
 	}
 }
+
+/// Agent:::TestParseTableAliasRules parse += alias rule syntax
+func TestParseTableAliasRules(t *testing.T) {
+	data := []byte("Atoi += ParseNumber\n*.Println += *.PrintLine\nfmt.Println += Format.PrintAlias\n")
+	rules, err := ParseTable("test.itsmygo", data, 0, false)
+	if err != nil {
+		t.Fatalf("ParseTable alias: %v", err)
+	}
+	if len(rules) != 3 {
+		t.Fatalf("got %d rules, want 3", len(rules))
+	}
+	for index, rule := range rules {
+		if !rule.Alias {
+			t.Errorf("rule %d is not marked as alias: %q", index, rule.Text)
+		}
+	}
+	if rules[0].LHS.Member() != "Atoi" || rules[0].RHS.Member() != "ParseNumber" {
+		t.Fatalf("unexpected alias rule: %q", rules[0].Text)
+	}
+	if !strings.Contains(rules[0].Text, "+=") {
+		t.Fatalf("rule text did not preserve +=: %q", rules[0].Text)
+	}
+	if _, err := ParseTable("bad.itsmygo", []byte("Atoi += \n"), 0, false); err == nil {
+		t.Fatal("empty alias target was accepted")
+	}
+	if _, err := ParseTable("bad.itsmygo", []byte("Atoi + = ToInteger\n"), 0, false); err == nil {
+		t.Fatal("spaced + = was accepted")
+	}
+	if _, err := ParseTable("bad.itsmygo", []byte("Atoi += X += Y\n"), 0, false); err == nil {
+		t.Fatal("multiple operators in alias rule were accepted")
+	}
+}

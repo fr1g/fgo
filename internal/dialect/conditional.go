@@ -4,6 +4,7 @@ import (
 	"go/scanner"
 	"go/token"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -42,6 +43,13 @@ func rewriteConditionalSyntax(filename string, source []byte) ([]byte, error) {
 	sort.Ints(lines)
 	lineStarts := sourceLineStarts(source)
 	edits := make([]Edit, 0, len(lines))
+	usedNames := make(map[string]bool)
+	for _, current := range tokens {
+		if current.tok == token.IDENT {
+			usedNames[current.lit] = true
+		}
+	}
+	tempCounter := 0
 	for _, line := range lines {
 		tokensOnLine := lineTokens[line]
 		if len(tokensOnLine) == 0 {
@@ -70,6 +78,7 @@ func rewriteConditionalSyntax(filename string, source []byte) ([]byte, error) {
 			}
 		}
 		hasCoalesce := lineContainsCoalesce(tokensOnLine, positions)
+		assignIndex := topLevelToken(tokensOnLine, 0, len(tokensOnLine), token.ASSIGN)
 		var edit Edit
 		if tokensOnLine[0].tok == token.VAR {
 			if hasCoalesce {
@@ -78,6 +87,8 @@ func rewriteConditionalSyntax(filename string, source []byte) ([]byte, error) {
 			edit, err = buildTernaryEdit(source, tokensOnLine, positions)
 		} else if hasCoalesce {
 			edit, err = buildCoalesceEdit(source, tokensOnLine, positions)
+		} else if tokensOnLine[0].tok == token.IDENT && tokensOnLine[0].lit != "let" && assignIndex > 0 {
+			edit, err = buildTernaryAssignmentEdit(source, tokensOnLine, assignIndex, positions, usedNames, &tempCounter)
 		} else {
 			edit, err = buildTernaryEdit(source, tokensOnLine, positions)
 		}
@@ -148,7 +159,7 @@ func lineContainsCoalesce(tokens []tokenInfo, positions tokenPositions) bool {
 /// Agent:::buildTernaryEdit capture condition, type and both branch values
 func buildTernaryEdit(source []byte, tokens []tokenInfo, positions tokenPositions) (Edit, error) {
 	if tokens[0].tok != token.VAR {
-		return Edit{}, positions.errorAt(tokens[0].pos, "ternary expressions require a var declaration with an explicit type")
+		return Edit{}, positions.errorAt(tokens[0].pos, "ternary expressions require a var declaration with an explicit type or a variable assignment")
 	}
 	assign := topLevelToken(tokens, 1, len(tokens), token.ASSIGN)
 	if assign < 0 {
@@ -162,16 +173,91 @@ func buildTernaryEdit(source []byte, tokens []tokenInfo, positions tokenPosition
 		return Edit{}, err
 	}
 	rhs := tokens[assign+1:]
+	condition, trueValue, falseValue, err := parseTernaryRHS(source, rhs, positions, tokens[0].pos)
+	if err != nil {
+		return Edit{}, err
+	}
+	replacement := "var " + name + ": " + typeText + "; if " + condition + " { " + name + " = " + trueValue + " } else { " + name + " = " + falseValue + " }"
+	return tokenRangeEdit(source, tokens, positions, replacement), nil
+}
+
+/// Agent:::buildTernaryAssignmentEdit rewrite ternary assignment to variable or selector
+func buildTernaryAssignmentEdit(source []byte, tokens []tokenInfo, assignIndex int, positions tokenPositions, usedNames map[string]bool, tempCounter *int) (Edit, error) {
+	if assignIndex <= 0 || assignIndex+1 >= len(tokens) {
+		return Edit{}, positions.errorAt(tokens[0].pos, "ternary assignment requires a left target and right expression")
+	}
+	target := tokens[:assignIndex]
+	rhs := tokens[assignIndex+1:]
+	lhsText := tokenSliceText(source, target, positions, 0, len(target)-1)
+	if len(target) == 1 && target[0].tok == token.IDENT {
+		if target[0].lit == "_" {
+			return Edit{}, positions.errorAt(target[0].pos, "ternary assignment requires a variable name on the left")
+		}
+		condition, trueValue, falseValue, err := parseTernaryRHS(source, rhs, positions, tokens[0].pos)
+		if err != nil {
+			return Edit{}, err
+		}
+		replacement := "if " + condition + " { " + target[0].lit + " = " + trueValue + " } else { " + target[0].lit + " = " + falseValue + " }"
+		return tokenRangeEdit(source, tokens, positions, replacement), nil
+	}
+	if !isSelectorTarget(target) {
+		return Edit{}, positions.errorAt(target[0].pos, "ternary assignment target must be a variable name or simple selector such as obj.field")
+	}
+	condition, trueValue, falseValue, err := parseTernaryRHS(source, rhs, positions, tokens[0].pos)
+	if err != nil {
+		return Edit{}, err
+	}
+	tempName := nextPickTempName(usedNames, tempCounter)
+	replacement := "let " + tempName + " = " + lhsText + "; if " + condition + " { " + tempName + " = " + trueValue + " } else { " + tempName + " = " + falseValue + " }; " + lhsText + " = " + tempName
+	return tokenRangeEdit(source, tokens, positions, replacement), nil
+}
+
+/// Agent:::isSelectorTarget report whether a target is ident(.ident)+
+func isSelectorTarget(tokens []tokenInfo) bool {
+	if len(tokens) < 3 || len(tokens)%2 == 0 {
+		return false
+	}
+	for index, current := range tokens {
+		if index%2 == 0 {
+			if current.tok != token.IDENT || current.lit == "_" {
+				return false
+			}
+			continue
+		}
+		if current.tok != token.PERIOD {
+			return false
+		}
+	}
+	return true
+}
+
+/// Agent:::nextPickTempName allocate a unique ternary temporary variable name
+func nextPickTempName(usedNames map[string]bool, counter *int) string {
+	for {
+		*counter = *counter + 1
+		name := "___temp_variable_pick_teritary_" + strconv.Itoa(*counter)
+		if !usedNames[name] {
+			usedNames[name] = true
+			return name
+		}
+	}
+}
+
+/// Agent:::parseTernaryRHS parse condition ? true : false expression tokens
+func parseTernaryRHS(source []byte, rhs []tokenInfo, positions tokenPositions, anchorPos token.Pos) (string, string, string, error) {
+	if len(rhs) == 0 {
+		return "", "", "", positions.errorAt(anchorPos, "ternary requires an expression")
+	}
 	depth := 0
 	questionIndex := -1
 	colonIndex := -1
 	for index, current := range rhs {
 		if isQuestionToken(current) {
 			if depth != 0 {
-				return Edit{}, positions.errorAt(current.pos, "ternary must be at the top level of its initializer")
+				return "", "", "", positions.errorAt(current.pos, "ternary must be at the top level of its expression")
 			}
 			if questionIndex >= 0 {
-				return Edit{}, positions.errorAt(current.pos, "ternary cannot be nested or repeated")
+				return "", "", "", positions.errorAt(current.pos, "ternary cannot be nested or repeated")
 			}
 			questionIndex = index
 			continue
@@ -186,29 +272,28 @@ func buildTernaryEdit(source []byte, tokens []tokenInfo, positions tokenPosition
 		case token.COLON:
 			if depth == 0 {
 				if questionIndex < 0 {
-					return Edit{}, positions.errorAt(current.pos, "ternary ':' has no matching '?'")
+					return "", "", "", positions.errorAt(current.pos, "ternary ':' has no matching '?'")
 				}
 				if colonIndex >= 0 {
-					return Edit{}, positions.errorAt(current.pos, "ternary must have exactly one ':'")
+					return "", "", "", positions.errorAt(current.pos, "ternary must have exactly one ':'")
 				}
 				colonIndex = index
 			}
 		}
 	}
 	if questionIndex < 0 {
-		return Edit{}, positions.errorAt(tokens[0].pos, "ternary var declaration requires '?'")
+		return "", "", "", positions.errorAt(anchorPos, "ternary requires '?'")
 	}
 	if colonIndex < 0 {
-		return Edit{}, positions.errorAt(rhs[questionIndex].pos, "ternary requires ':' after the true branch")
+		return "", "", "", positions.errorAt(rhs[questionIndex].pos, "ternary requires ':' after the true branch")
 	}
 	if questionIndex == 0 || colonIndex == questionIndex+1 || colonIndex == len(rhs)-1 {
-		return Edit{}, positions.errorAt(rhs[questionIndex].pos, "ternary condition and both branches must be non-empty")
+		return "", "", "", positions.errorAt(rhs[questionIndex].pos, "ternary condition and both branches must be non-empty")
 	}
 	condition := tokenSliceText(source, rhs, positions, 0, questionIndex-1)
 	trueValue := tokenSliceText(source, rhs, positions, questionIndex+1, colonIndex-1)
 	falseValue := tokenSliceText(source, rhs, positions, colonIndex+1, len(rhs)-1)
-	replacement := "var " + name + ": " + typeText + "; if " + condition + " { " + name + " = " + trueValue + " } else { " + name + " = " + falseValue + " }"
-	return tokenRangeEdit(source, tokens, positions, replacement), nil
+	return condition, trueValue, falseValue, nil
 }
 
 /// Agent:::buildCoalesceEdit rewrite let/assignment null coalescing

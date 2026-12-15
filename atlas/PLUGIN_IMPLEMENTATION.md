@@ -47,6 +47,14 @@ const fgo = {
       patterns: [{ include: 'source.go' }],
     },
     {
+      begin: '\\$`',
+      end: '`',
+      name: 'string.quoted.raw.template.fgo',
+      patterns: [
+        { match: '\\$\\{[^}]*\\}', name: 'variable.other.interpolation.fgo' },
+      ],
+    },
+    {
       match: '\\?\\?',
       name: 'keyword.operator.null-coalescing.fgo',
     },

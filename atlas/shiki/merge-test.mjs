@@ -6,6 +6,19 @@ const fgoKeywords = {
   match: '\\b(function|channel|let|catch|as|returns|throwable|throws|void|while|predict|null|from|using|is)\\b',
   name: 'keyword.control.fgo',
 }
+const fgoTemplate = {
+  begin: '\\$`',
+  beginCaptures: { 0: { name: 'punctuation.definition.string.begin.fgo' } },
+  end: '`',
+  endCaptures: { 0: { name: 'punctuation.definition.string.end.fgo' } },
+  name: 'string.quoted.raw.template.fgo',
+  patterns: [
+    {
+      match: '\\$\\{[^}]*\\}',
+      name: 'variable.other.interpolation.fgo',
+    },
+  ],
+}
 const fgoOperators = [
   {
     match: '\\?\\?',
@@ -30,6 +43,7 @@ const fgo = {
       name: 'meta.embedded.block.go.fgo',
       patterns: [{ include: 'source.go' }],
     },
+    fgoTemplate,
     ...fgoOperators,
     fgoKeywords,
     ...go.patterns,

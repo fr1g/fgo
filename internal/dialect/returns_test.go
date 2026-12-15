@@ -365,11 +365,8 @@ func native() int {
     return 4
 }
 `)
-	prepared, err := Prepare("main.fgo", source)
-	if err != nil {
-		t.Fatalf("Prepare: %v", err)
-	}
-	text := squashSpaces(string(prepared.Source))
+	preparedText, _ := prepareAndParseGo(t, "main.fgo", source)
+	text := squashSpaces(preparedText)
 	for _, fragment := range []string{
 		`return "123", nil`,
 		`return 1, "one", nil`,
@@ -385,8 +382,8 @@ func native() int {
 			t.Errorf("prepared source does not contain %q\n%s", fragment, text)
 		}
 	}
-	if countLines(source) != countLines(prepared.Source) {
-		t.Fatalf("line count changed: %d -> %d", countLines(source), countLines(prepared.Source))
+	if countLines(source) != countLines([]byte(preparedText)) {
+		t.Fatalf("line count changed: %d -> %d", countLines(source), countLines([]byte(preparedText)))
 	}
 }
 
@@ -406,11 +403,8 @@ function auto() returns int throws {
     return 1
 }
 `)
-	prepared, err := Prepare("main.fgo", source)
-	if err != nil {
-		t.Fatalf("Prepare: %v", err)
-	}
-	text := squashSpaces(string(prepared.Source))
+	preparedText, _ := prepareAndParseGo(t, "main.fgo", source)
+	text := squashSpaces(preparedText)
 	for _, fragment := range []string{
 		"return Text.ToInteger(text)",
 		"return makePair()",
@@ -423,8 +417,8 @@ function auto() returns int throws {
 	if strings.Contains(text, "from Text.ToInteger") || strings.Contains(text, "from makePair") {
 		t.Errorf("return from marker leaked into prepared source:\n%s", text)
 	}
-	if countLines(source) != countLines(prepared.Source) {
-		t.Fatalf("line count changed: %d -> %d", countLines(source), countLines(prepared.Source))
+	if countLines(source) != countLines([]byte(preparedText)) {
+		t.Fatalf("line count changed: %d -> %d", countLines(source), countLines([]byte(preparedText)))
 	}
 }
 
@@ -478,7 +472,36 @@ function normal() returns int throws {
     return 1
 }
 `)
-	if _, err := Prepare("main.fgo", valid); err != nil {
-		t.Fatalf("Prepare rejected valid return forms: %v", err)
+	prepareAndParseGo(t, "main.fgo", valid)
+}
+
+/// Agent:::TestThrowsImplicitReturn append return for named throws functions
+func TestThrowsImplicitReturn(t *testing.T) {
+	source := []byte(`package main
+
+function check(code: string) throws err {
+    if code == "bad" {
+        err = Errors.New("bad")
+    }
+}
+
+function manual() returns (value: int) throws err {
+    value = 1
+    return
+}
+`)
+	text, _ := prepareAndParseGo(t, "main.fgo", source)
+	if !strings.Contains(text, "if code == \"bad\"") {
+		t.Fatalf("unexpected prepared check body:\n%s", text)
+	}
+	if !strings.Contains(text, "}\nreturn }") {
+		t.Errorf("implicit return was not appended to check:\n%s", text)
+	}
+	// manual already ends with naked return, ensure no duplicate return inserted before its brace.
+	if strings.Contains(text, "return\nreturn }") || strings.Contains(text, "return return }") {
+		t.Errorf("explicit return was duplicated:\n%s", text)
+	}
+	if countLines(source) != countLines([]byte(text)) {
+		t.Errorf("line count changed: %d -> %d", countLines(source), countLines([]byte(text)))
 	}
 }

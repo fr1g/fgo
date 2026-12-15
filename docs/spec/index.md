@@ -4,6 +4,55 @@
 
 类型与变量声明的完整规则见 [类型与变量声明](/spec/types)。假 class 语法见 [假 class 语法](/guide/classes)。
 
+## 用户模式（`.fgo/fgoflags`）
+
+项目根目录的 `.fgo/fgoflags` 使用 JSON 配置用户行为级别：
+
+```json
+{
+  "mode": "pure"
+}
+```
+
+- 字段名为 `mode`，也兼容别名 `level`；两者同时出现时必须一致。
+- 文件不存在、内容为空或未指定值时默认 `wild`。
+- 非法 JSON、未知模式或冲突配置会在转译时直接报错。
+- `fgo init` 会生成默认 `.fgo/fgoflags`（`{"mode":"wild"}`）。
+
+| 模式 | 行为 |
+|---|---|
+| `wild` | 野路子模式（默认，现状）：FGO 与 Go 写法可混用；Go 原版包名/成员名、原生导入、raw block 等都按原行为处理，不产生模式警告。 |
+| `pure` | 纯 FGO 模式：严格要求使用 FGO 语法，不允许 Go 原生导入、原版 Go 命名等 Go 特性；itsmygo 只生成带明确 FGO 命名规则的包装导出。 |
+| `learner` | Go 学习者过渡模式：保留 FGO 兜底行为，但把使用 Go 时需要注意/会遇到的问题在翻译期作为警告列出，不影响构建和运行。 |
+
+### `pure` 模式限制
+
+- 只允许 FGO 形式导入，如 `import { Format, Text }`；拒绝原生 `import "fmt"`、原生 Go 导入别名、分组原生导入，以及 import 列表中的原生路径 `@"path"` 或字符串路径。支持 FGO 形式别名 `import { Format as F }`，正式导入项之间必须用逗号分隔。
+- 要求 FGO 长关键字 `function` / `channel`；出现 Go 的 `func` / `chan` 会报错。
+- 拒绝 Go 原版包名限定符（如 `fmt`，必须使用 FGO 包名 `Format` 或显式 FGO 别名）和 Go 原版成员名（如 `Format.Println`、`fmt.Println`，必须使用 `Format.PrintLine` 等 FGO 正式名）。
+- 包装包只导出有明确 itsmygo FGO 命名规则的符号；没有 FGO 命名规则的原版 Go 名包装导出（如 `Format.Print`、`Format.Scan`、`Format.Stringer` 等）不会生成，也不能在纯 FGO 代码中使用。
+- 遇到 `@`...`` Go 原生块时**仅在翻译期产生警告**，不会被拒绝；原样块仍会被保留并参与编译，警告通过 `fgo: warning:` 输出。
+- 其余 FGO 语法（`let`、`catch`、`throws`、模板字符串、`??`、三元表达式等）仍可用。
+
+### `learner` 模式警告
+
+`learner` 模式不会改变生成结果，但会在翻译期对使用的 FGO 兜底/语法糖给出警告，说明实际 Go 中需要处理的问题，例如：
+
+- `let` 隐藏 Go `:=` 的“左侧至少一个新变量”规则；
+- `catch` / `returns` / `throws` 隐藏 Go 的显式结果列表和 `if err != nil` 检查；
+- `while` 在 Go 中没有对应语句；
+- `predict` 隐藏 `defer func() { ... }()` 与 `recover`；
+- `using` / `is` 隐藏初始化语句、类型断言 comma-ok 等写法；
+- `out` 等价于 Go 的显式 `&address` 传参；
+- `null` 对应 Go `nil`，只适用于可空类型；
+- `from` / `class` 等 FGO 语法糖与 Go 泛型/结构体/接口写法的差异；
+- 模板字符串插值需要显式转换（FGO 使用 fmt 转换）；
+- `??` 与三元表达式会被降级为 if 语句；
+- `throws` 自动补 `nil`、自动补裸 `return`、单变量赋值静默捕获 error 等兜底行为。
+
+所有模式警告格式为 `文件:行:列: learner mode: ...`（或 `pure mode: ...`），由 fgo CLI 以 `fgo: warning:` 输出到 stderr。
+
+
 ## 0. 命名
 
 请尽可能遵守 [C# 命名约定](https://learn.microsoft.com/zh-cn/dotnet/csharp/fundamentals/coding-style/identifier-names#naming-conventions)，除非你整个FGO都在使用原生Go块。
@@ -195,7 +244,7 @@ if err := useFunction(); err != nil {
 
 语义：
 
-- 绑定形式 `let value = f(); catch value as err { ... }` 中，`catch` 绑定前一个 `let` 声明的值变量；错误变量由 catch 引入，与值变量在同一个作用域中声明，catch 之后仍可见。
+- 绑定形式 `let value = f(); catch value as err { ... }` 或重新赋值 `value = f(); catch value as err { ... }` 中，`catch` 绑定前一个语句赋值/声明的值变量；`let` 形式把错误变量加入短声明 `value, err := f()`；重新赋值形式生成 `var err error; value, err = f()`，错误变量由 catch 引入，与值变量在同一个作用域中声明，catch 之后仍可见。
 - 表达式形式 `catch <表达式> as <错误名> { ... }` 中，不绑定普通返回值；生成 `if <错误名> := <表达式>; <错误名> != nil { ... }`。错误变量仅在该 catch 块内可见，catch 之后不可见。
 - 只有错误非 nil 时执行 catch 块。
 - 若 catch 块正常结束，执行继续；绑定形式的值变量可能是零值或不完整值，使用前需自行判断。
@@ -203,12 +252,60 @@ if err := useFunction(); err != nil {
 
 限制：
 
-- 绑定形式必须紧跟在只声明一个变量的 `let` 之后，中间不能有其他语句；`catch <binding> as <error> {` 的绑定名必须与 let 变量名一致。
+- 绑定形式必须紧跟在只声明一个变量或重新赋值一个变量的语句之后，中间不能有其他语句；`catch <binding> as <error> {` 的绑定名必须与前一语句的值变量名一致。赋值形式要求左侧是单个变量名，右侧返回 `(value, error)`。
 - 表达式形式可用于只返回 `error` 的方法或函数调用，表达式不能为空；绑定形式假定右侧表达式返回 `(value, error)`，返回数量和类型由 Go 编译器检查。
 - 两种形式的 catch 头都必须在一行内，`{` 不能换行。
 - 错误变量不能是 `_`，也不能与绑定变量同名；错误变量也不能使用 FGO 保留字 `let`、`catch`。
-- 不支持 `if`/`for`/`switch` 初始化语句中的 `let` 后接 catch。
+- 不支持 `if`/`for`/`switch` 初始化语句中的 `let` 或赋值后接 catch。
+- 重新赋值形式的错误变量会生成为 `var <error> error`，同一作用域重复使用相同错误变量名会触发 Go 的重复声明检查；不同 catch 使用不同错误变量名即可。
 - `catch` 是上下文关键字；其他位置仍可作为普通标识符。`as` 也只在 catch 头部有特殊含义。
+
+#### 内置 `Format.ReadLine` 提示输入
+
+FGO 在 `fmt` wrapper 中内置了类似 JS `prompt()` 的输入助手：
+
+```fgo
+let input = Format.ReadLine("Please input your Code: ")
+catch input as inputError {
+    Format.PrintLine("input error:", inputError)
+}
+```
+
+规则：
+
+- 参数可选且最多一个字符串：传入时把该提示写到标准输出（不自动追加换行）。
+- 从标准输入读取一行，去掉行尾 `\n`、`\r` 后返回 `(string, error)`。
+- EOF 且没有读到字符时返回空字符串和 `error`；EOF 前已有部分内容时返回该内容并视为成功。
+- 使用持久的 `bufio.Reader`，连续多次调用不会丢失缓冲输入。
+- 三种用户模式都可用；它不是 Go `fmt` 包的成员，而是 FGO wrapper 生成的虚拟成员。
+
+#### 静默失败：单变量赋值自动捕获 error
+
+当单变量赋值或 `let` 声明右侧是已知返回 `(T, error)` 的函数调用时，转译器会自动把 error 捕获到 `___temp_wild_error_1`、`___temp_wild_error_2`… 临时变量（按文件内顺序编号），通过 fmt 标准输出（wrapper 的 `PrintLine`）打印 error 后忽略：
+
+```fgo
+function read() returns (value: string) throws err {
+    return "ok"
+}
+
+function main() {
+    var string value
+    value = read()
+}
+```
+
+生成（保持单行）：
+
+```go
+var ___temp_wild_error_1 error; value, ___temp_wild_error_1 = read(); if ___temp_wild_error_1 != nil { fgo_fmt.PrintLine(___temp_wild_error_1) }
+```
+
+规则：
+
+- 仅适用于语句列表中单变量赋值（`x = call()`）或单变量短声明（`let x = call()` 生成 `x := call()`），且调用必须能确认返回 `(T, error)`：同文件函数签名或已知标准库 wrapper 函数。
+- 第一返回值仍按普通赋值处理，类型不匹配由 Go 编译器报错；例如 `Format.CollectTextParsed` 返回 `(int, error)`，不能赋给 string 变量。
+- error 非 nil 时打印其信息到标准输出并继续执行；不会中断程序。只有返回 error 的单个结果函数、多变量赋值、表达式语句和其他调用不自动套用此规则。
+- 该行为是显式规范化语法糖；需要真正处理错误时仍应使用 `catch` 或显式检查 error。
 
 ### 3.7 `??` 空值合并
 
@@ -238,17 +335,22 @@ value = third(); if value == nil { value = fourth() }
 
 - 左侧只求值一次；只有左侧为 `null`（生成 `nil`）时才求值右侧，保持短路语义。
 - 左侧必须是可空类型（指针、interface、map、slice、channel、func 等）；类型由左侧推断，Go 编译器检查 `nil` 比较和右侧赋值是否合法。
-- 只支持 `let name = a ?? b` 和 `name = a ?? b`；`var` 声明、函数参数、`return`、条件表达式、嵌套表达式中的 `??` 均不支持。
+- 只支持 `let name = a ?? b` 和 `name = a ?? b`；后者可以用于已提前用 `var`/`let` 声明的变量再次赋值，左侧必须为可空类型且类型由变量声明决定。`var`/`const` 声明（`const` 即使带显式类型也不支持；Go 常量也不能是可空类型）、函数参数、`return`、条件表达式、嵌套表达式中的 `??` 均不支持。
 - 每条语句只能有一个 `??`，两侧表达式不能为空；声明/赋值语句必须独立占一行，且同一行不能有其他语句。
 - 生成结果仍占原行，不改变行号；`null` 会继续由后续 pass 转成 `nil`。
 
 ### 3.8 三元表达式
 
-FGO 的三元表达式必须带显式类型，且只能作为单变量 `var` 声明的完整初始化器：
+FGO 的三元表达式用于单变量赋值：声明时必须带显式类型；对已声明的变量再次赋值时可以直接使用变量名：
 
 ```fgo
 var string a = isN ? "b" : "c"
 var count: int = flag ? compute() : 0
+var string label
+label = isN ? "b" : "c"
+
+let box = Box{}
+box.Value = isN ? "b" : "c"
 ```
 
 生成：
@@ -256,16 +358,78 @@ var count: int = flag ? compute() : 0
 ```go
 var a string; if isN { a = "b" } else { a = "c" }
 var count int; if flag { count = compute() } else { count = 0 }
+if isN { label = "b" } else { label = "c" }
+___temp_variable_pick_teritary_1 := box.Value; if isN { ___temp_variable_pick_teritary_1 = "b" } else { ___temp_variable_pick_teritary_1 = "c" }; box.Value = ___temp_variable_pick_teritary_1
 ```
 
 规则：
 
-- 转译期捕获四个部分：布尔条件、值类型、true 分支值、false 分支值。
-- 支持 `var <类型> <变量> = <条件> ? <true值> : <false值>` 和 `var <变量>: <类型> = <条件> ? <true值> : <false值>` 两种写法；必须显式写出类型，只支持一个变量。
-- 只支持独立的单行 `var` 声明；不支持 `let`/`const`、对已有变量赋值、嵌套三元表达式，或作为函数参数、`return`、`if` 条件等普通表达式的一部分。
+- 声明形式在转译期捕获四个部分：布尔条件、值类型、true 分支值、false 分支值；支持 `var <类型> <变量> = <条件> ? <true值> : <false值>` 和 `var <变量>: <类型> = <条件> ? <true值> : <false值>`，必须显式写类型且只支持一个变量。
+- 赋值形式为 `变量 = <条件> ? <true值> : <false值>` 或 `obj.field = <条件> ? <true值> : <false值>`；变量形式沿用之前的变量声明类型，选择器形式要求选择器链根为变量名。选择器赋值生成 `___temp_variable_pick_teritary_序号` 临时变量（按文件内出现顺序编号）：先从目标字段读取当前值并获得类型，if/else 赋值给临时变量，最后写回目标字段；保持单行和原行号。
+- 只支持独立的单行 `var` 声明或赋值；不支持 `let`/`const` 声明形式（`const` 即使带显式类型也不支持，Go 常量不能使用 if/else 赋值或作为条件分支结果）、索引/函数调用返回值接收者/空白标识符左值、嵌套三元表达式，或作为函数参数、`return`、`if` 条件等普通表达式的一部分。
 - 条件和两个分支都必须非空；条件先求值，只计算命中的分支并赋值，保持短路语义。
 - 条件或分支的括号、方括号、花括号内部可以包含普通表达式和冒号（如切片、map/结构体字面量），但不能包含嵌套 `?`。
-- 生成结果仍占原行，不改变行号；类型会继续经过 FGO 后续类型预处理。
+- 生成结果仍占原行，不改变行号；声明形式的类型会继续经过 FGO 后续类型预处理。
+
+#### 为什么 `const` 声明不能使用 `??` 和三元表达式
+
+即使写成带显式类型的 `const`，这两种语法也不能用于 `const` 声明，原因不是“没写类型”，而是 Go 常量本身的语义限制：
+
+1. `??` 需要判断左侧是否为 `nil` 并据此选择右侧值。Go 常量只能是布尔、数值、字符串以及由它们派生的常量类型，不能是指针、slice、map、interface、channel 或 func，也不能取 `nil`；对常量做空值合并没有合法语义。并且 `??` 会转成 `x := a; if x == nil { x = b }` 这样的语句级赋值，而 `const` 声明必须是代码编译期就能求值的常量表达式，声明后也不能再次赋值。
+2. 三元表达式在 Go 中没有对应表达式，FGO 会把它降级为 `if 条件 { 目标 = true值 } else { 目标 = false值 }` 的语句赋值。`const` 不能在 `if/else` 中被赋值，其初始化器也只能是常量表达式；即使条件是编译期常量，当前转译流程也不做常量求值，只会按语法降级成控制流语句，因此无法放进 `const` 声明。
+3. 显式类型在 `var` 三元声明中的作用是告诉转译器临时变量的类型并生成可赋值的 `var`；`const` 即使写了显式类型，仍然是只读的编译期常量，不会因此获得存储位置或赋值能力。
+
+需要 `??` 或三元时请使用 `var` / `let` 变量；需要编译期常量时，请直接使用 Go 支持的常量表达式或显式分支前的 `var` 计算后再使用。
+
+### 3.10 `out` 地址传参
+
+`out` 只允许出现在函数调用参数的开头，用于把目标地址传入函数：
+
+```fgo
+var int n
+var string text
+let count, err = Format.CollectTextParsed("42 hello", out n, out text)
+```
+
+等价生成：
+
+```go
+count, err := fgo_fmt.CollectTextParsed("42 hello", &n, &text)
+```
+
+规则：
+
+- `out` 仅作为函数调用参数时合法，位于调用括号后的第一个参数或逗号后的参数位置；出现在其他位置（例如 `let p = out n`、赋值右侧、非调用括号内或单独使用）在转译期报错。
+- `out` 后必须紧跟以标识符开头的目标表达式，支持变量、字段选择器和索引表达式（`out n`、`out box.Value`、`out values[0]`）；是否可取地址由 Go 编译器检查。
+- 转译时仅把 `out` 替换为 `&` 并保持原行号与列位置，不改变函数参数个数和返回值；`Format.CollectTextParsed` 仍返回 `(成功项数, error)`。
+- 三种用户模式均支持 `out`；`learner` 模式会给出 Go 中需要显式写 `&address` 的警告。
+- `out` 只在调用参数中后接目标表达式时作为关键字生效；字段选择器 `x.out` 按普通字段访问处理。
+
+### 3.9 模板字符串 `` $`...` ``
+
+`$` 后紧跟反引号构成模板字符串。没有有效插值时，它等价于 Go 的原始字符串 `` `...` ``；存在有效插值时，`${变量}` 会在转译期被替换为经过 `fmt.Sprint`（最终由 FGO wrapper 的 `FormatValue` 提供）转换后的字符串并拼接：
+
+```fgo
+let name = "fgo"
+let count = 42
+Format.PrintLine($`Hello ${name}, count=${count}`)
+```
+
+生成语义等价于：
+
+```go
+Format.PrintLine(`Hello ` + fmt.Sprint(name) + `, count=` + fmt.Sprint(count))
+```
+
+规则：
+
+- 支持函数参数、receiver、命名返回值、局部 `let`/`var`/`const` 及解构变量、`if`/`for`/`switch`/`range` 初始化变量、`catch`/`using` 引入的变量，以及包级变量和常量参与词法作用域判断。
+- 简单变量直接替换；方法调用或其他简单表达式（例如 `${err.Error()}`、`${a + b}`）要求表达式中引用的所有变量在当前可见作用域中已声明。复杂表达式会先写入 `___temp_string_insert_placement_1`、`___temp_string_insert_placement_2`… 临时变量（按文件内出现顺序编号）；多个插值按从左到右顺序赋值，再生成最终的字符串拼接。
+- 只引用当前块和外层作用域中在模板位置已经可见的变量；同块后续才声明的变量、其他块或兄弟作用域的变量视为未声明。
+- `${}` 内为空、内容含首尾空白（如 `${ name }`）、引用的变量未声明、或不是合法的简单变量/表达式时，完整保留 `${...}` 原文；不替换纯字面量表达式（如 `${1}`），也不支持表达式中的函数字面量。
+- 有效插值通过 fmt 的 `Sprint` 转换，支持任意可打印类型（int、bool、error、`fmt.Stringer` 等）；只有发生插值时才会自动注入 fmt 依赖，普通 `$`...`` 生成的仍是普通原始字符串。
+- 模板内部不能含反引号（与 Go 原始字符串一致）；`$` 后不是反引号会在转译期报错。`@` 原样块、普通字符串和注释中的 `$` 不参与处理；表达式内不支持 FGO 方言语法预处理，按 Go 表达式解析。
+- 多行模板保留原有换行数和行号映射；生成表达式使用原始字符串片段保留内容中的换行。
 
 ## 4. `@` 反引号原样块
 
@@ -640,15 +804,18 @@ function main() {
 
 ```fgo
 import {
-    Format,
-    String,
+    Format as F,
+    BufferIO as Buffer,
     @"strconv",
 }
 ```
 
-- `Format`、`String` 是 FGO 包名，通过 itsmygo 解析。
+- `Format`、`String` 是 FGO 包名，通过 itsmygo 解析；`BufferIO as Buffer` 使用 `as` 指定 FGO 别名。
 - `@"strconv"` 是原生 Go import path，直接使用，不经过名称解析；也可以直接写 `"strconv"`，`@` 只是显式标记。
 - 两种形式可以混在同一个块里。
+- 正式导入项之间必须用逗号分隔；最后一项后可带或不带逗号，单独一个导入项不需要逗号。换行、空格或显式分号不能充当分隔符，否则报错。
+- `as` 后的别名必须是合法 Go 标识符且不能是关键字、`_` 或 `.`；别名和原 FGO 包名都可用于限定符；同一路径用不同别名重复导入会报错。
+- 原生路径也可以带别名：`@"path" as Alias`。
 
 解析时通过 itsmygo 的当前有效表把 `Format` 解析为 `fmt`、`String` 解析为 `strings`；转译阶段再把源码 import 改写成生成的 wrapper 路径，例如：
 
@@ -744,6 +911,7 @@ package main
 
 ## 8. 错误
 
+- 转译期错误会在 `文件:行:列: 信息`（或 `文件:行: 信息`）之后额外输出出错行的完整源码文本，便于直接定位。
 - 表错误：`表文件:行号: 信息`。
 - FGO 语法错误：`文件:行:列: 信息`。
 - `:=` 错误会提示使用 `let`。
@@ -755,12 +923,14 @@ package main
 
 ## 9. 当前限制
 
-- `catch` 支持紧随单变量 `let` 的绑定形式（不支持初始化语句中的 let），也支持对只返回 `error` 的表达式直接写 `catch <表达式> as <错误名> { ... }`。
+- `catch` 支持紧随单变量 `let` 或单变量重新赋值的绑定形式（不支持初始化语句中的 let/赋值），也支持对只返回 `error` 的表达式直接写 `catch <表达式> as <错误名> { ... }`。
 - `??` 只支持独立单行的 `let name = a ?? b` 或简单赋值 `name = a ?? b`；不支持嵌套表达式、`var` 声明和条件/参数/返回值位置。
-- 三元表达式只支持独立单行且带显式类型的单变量 `var` 声明初始化器，形如 `var string a = cond ? b : c` 或 `var a: string = cond ? b : c`；不支持嵌套三元和其他表达式位置。
+- 三元表达式只支持独立单行的单变量或简单选择器赋值：带显式类型的 `var` 声明（`var string a = cond ? b : c` / `var a: string = cond ? b : c`），或已声明变量赋值（`a = cond ? b : c` / `obj.field = cond ? b : c`，后者使用 `___temp_variable_pick_teritary_序号` 临时变量）；不支持 `const`、嵌套三元、索引/调用接收者等其他左值和其他表达式位置。
 - 接口方法签名中的 `returns` 暂不支持。
 - `returns` 的类型列表中，部分命名、部分未命名会由 FGO 预处理报错；全部命名的列表会自动补 `_ error`。
 - 所有多返回值 `return` 透传统一要求 `return from <表达式>`；普通 `return` 只用于普通返回值（`throws` 可自动补 `nil`）或显式 error 返回。
+- 静默失败只覆盖可确认返回 `(T, error)` 的单变量赋值/`let` 声明；不能修正第一返回值与目标变量的类型不匹配，也不处理多变量赋值或表达式语句。
+- 模板字符串支持 `${变量}` 和引用的变量全部已声明的简单表达式；复杂表达式使用 `___temp_string_insert_placement_序号` 临时变量。空 `${}`、未声明变量、带空格的 `${ name }`、纯字面量（如 `${1}`）和函数字面量会原样保留；不支持模板内反斜杠转义反引号。
 - 单返回值不写括号时，`void`/`throws` 作为普通类型名需要加括号。
 - 只重命名包级函数、类型、常量、变量；类型方法名保持 Go 原名。
 - 泛型函数支持；泛型类型别名暂不支持。

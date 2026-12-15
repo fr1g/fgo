@@ -4,7 +4,7 @@ const FGO_KEYWORDS = [
   'class', 'servantof', 'realize', 'commandspell',
   'function', 'channel', 'let', 'catch', 'as',
   'returns', 'throws', 'throwable', 'void',
-  'while', 'predict', 'null', 'from', 'using', 'is',
+  'while', 'predict', 'null', 'from', 'using', 'is', 'out',
   'break', 'case', 'chan', 'const', 'continue', 'default',
   'defer', 'else', 'fallthrough', 'for', 'func', 'go', 'goto',
   'if', 'import', 'interface', 'map', 'package', 'range',
@@ -12,10 +12,18 @@ const FGO_KEYWORDS = [
 ]
 
 const PACKAGE_MEMBERS = {
-  Format: ['Print', 'PrintLine', 'Printf', 'Sprint', 'Sprintln', 'Sprintf', 'Errorf', 'Fprint', 'Fprintln', 'Fprintf'],
+  Format: [
+    'ReadLine', 'PrintLine', 'PrintFormatted', 'ErrorFormatted',
+    'FormatText', 'FormatValue', 'FormatLine',
+    'Write', 'WriteLine', 'WriteFormatted',
+    'ScanFormatted', 'ScanLine', 'ReaderScan', 'ReaderScanFormatted', 'ReaderScanLine',
+    'CollectTextParsed', 'CollectTextFormattedParsed', 'CollectTextLineParsed',
+    'AppendFormatted', 'AppendLine',
+  ],
   String: ['ToUpper', 'ToLower', 'Contains', 'HasPrefix', 'HasSuffix', 'Index', 'LastIndex', 'Split', 'Join', 'Replace', 'ReplaceAll', 'Repeat', 'TrimSpace', 'Trim', 'TrimPrefix', 'TrimSuffix', 'Fields', 'Count'],
   Text: ['ToInteger', 'ToFloat', 'ParseInt', 'ParseFloat', 'ToString', 'FormatInt', 'FormatFloat', 'Quote', 'Unquote'],
-  OS: ['Args', 'Exit', 'Getenv', 'Setenv', 'LookupEnv', 'Getwd', 'Chdir', 'ReadFile', 'WriteFile', 'Stat'],
+  OS: ['Args', 'Exit', 'Input', 'Output', 'ErrorOutput', 'GetEnvironmentVariable', 'SetEnvironmentVariable', 'LookupEnvironmentVariable', 'EnvironmentVariables', 'GetWorkingDirectory', 'ChangeDirectory', 'CreateDirectory', 'CreateDirectories', 'CreateTemporaryDirectory', 'CreateTemporaryFile', 'ReadFile', 'WriteFile', 'Stat'],
+  BufferIO: ['NewReader', 'NewWriter', 'NewScanner', 'NewReadWriter', 'Reader', 'Writer', 'Scanner', 'ReadWriter', 'SplitFunc', 'ScanLines', 'MaxScanTokenSize'],
   IO: ['Copy', 'ReadAll', 'ReadFull', 'WriteString'],
   File: ['Open', 'Create', 'ReadFile', 'WriteFile', 'Remove', 'Mkdir', 'MkdirAll', 'Stat'],
   Path: ['Join', 'Base', 'Dir', 'Ext', 'Clean', 'Abs', 'Rel'],
@@ -31,6 +39,7 @@ const BASIC_SYMBOLS = [
   { label: '""', insertText: '"$1"', detail: '字符串' },
   { label: '``', insertText: '`$1`', detail: '反引号字符串' },
   { label: '@`...`@', insertText: '@`\n${1}\n`@', detail: '原生 Go 块' },
+  { label: '$`...`', insertText: '\\$`$1`', detail: '模板字符串' },
   { label: '??', insertText: '??', detail: '空值合并（仅 let/赋值）' },
   { label: 'cond ? a : b', insertText: 'var ${1:string} ${2:name} = ${3:cond} ? ${4:true} : ${5:false}', detail: '三元表达式（显式类型 var）' },
 ]
@@ -110,8 +119,16 @@ function collectSymbols(text) {
   const imports = /\bimport\s*\{([\s\S]*?)\}/g
   while ((match = imports.exec(text))) {
     for (const part of match[1].split(',')) {
-      const name = part.trim().replace(/^@/, '').replace(/^"|"$/g, '')
-      if (!name) continue
+      const item = part.trim()
+      if (!item) continue
+      const alias = item.match(/^(.+?)\s+as\s+([A-Za-z_]\w*)$/)
+      if (alias) {
+        const base = alias[1].trim().replace(/^@/, '').replace(/^"|"$/g, '')
+        if (/^[A-Za-z_]\w*$/.test(base)) packages.add(base)
+        packages.add(alias[2])
+        continue
+      }
+      const name = item.replace(/^@/, '').replace(/^"|"$/g, '')
       if (/^[A-Za-z_]\w*$/.test(name)) packages.add(name)
     }
   }

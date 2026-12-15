@@ -13,6 +13,27 @@
       ]
     },
     {
+      "begin": "\\$`",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.begin.fgo"
+        }
+      },
+      "end": "`",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.end.fgo"
+        }
+      },
+      "name": "string.quoted.raw.template.fgo",
+      "patterns": [
+        {
+          "match": "\\$\\{[^}]*\\}",
+          "name": "variable.other.interpolation.fgo"
+        }
+      ]
+    },
+    {
       "match": "\\?\\?",
       "name": "keyword.operator.null-coalescing.fgo"
     },
@@ -21,7 +42,7 @@
       "name": "keyword.operator.ternary.fgo"
     },
     {
-      "match": "\\b(function|channel|let|catch|as|returns|throwable|throws|void|while|predict|null|from|using|is|class|servantof|realize|commandspell)\\b",
+      "match": "\\b(function|channel|let|catch|as|returns|throwable|throws|void|while|predict|null|from|using|is|out|class|servantof|realize|commandspell)\\b",
       "name": "keyword.control.fgo"
     },
     {

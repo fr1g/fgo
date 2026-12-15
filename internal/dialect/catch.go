@@ -49,33 +49,50 @@ func resolveCatches(filename string, source []byte, catches []catchPlaceholder) 
 				return
 			}
 			if index == 0 {
-				processErr = &Error{File: filename, Line: fset.Position(ifStmt.Pos()).Line, Msg: "catch must directly follow a let statement"}
+				processErr = &Error{File: filename, Line: fset.Position(ifStmt.Pos()).Line, Msg: "catch must directly follow a let or assignment statement"}
 				return
 			}
 			assignment, ok := statements[index-1].(*ast.AssignStmt)
-			if !ok || assignment.Tok != token.DEFINE {
-				processErr = &Error{File: filename, Line: fset.Position(ifStmt.Pos()).Line, Msg: "catch must directly follow a let statement"}
+			if !ok || (assignment.Tok != token.DEFINE && assignment.Tok != token.ASSIGN) {
+				processErr = &Error{File: filename, Line: fset.Position(ifStmt.Pos()).Line, Msg: "catch must directly follow a let or assignment statement"}
 				return
 			}
+			reassignment := assignment.Tok == token.ASSIGN
 			if len(assignment.Lhs) != 1 {
-				processErr = &Error{File: filename, Line: fset.Position(ifStmt.Pos()).Line, Msg: "catch requires a single-variable let"}
+				message := "catch requires a single-variable let"
+				if reassignment {
+					message = "catch requires a single-variable assignment"
+				}
+				processErr = &Error{File: filename, Line: fset.Position(ifStmt.Pos()).Line, Msg: message}
 				return
 			}
 			lhs, ok := assignment.Lhs[0].(*ast.Ident)
 			if !ok {
-				processErr = &Error{File: filename, Line: fset.Position(ifStmt.Pos()).Line, Msg: "catch requires a let variable name"}
+				message := "catch requires a let variable name"
+				if reassignment {
+					message = "catch requires an assignment variable name"
+				}
+				processErr = &Error{File: filename, Line: fset.Position(ifStmt.Pos()).Line, Msg: message}
 				return
 			}
 			if lhs.Name != placeholder.Binding {
+				verb := "let declares"
+				if reassignment {
+					verb = "assignment assigns"
+				}
 				processErr = &Error{
 					File: filename,
 					Line: fset.Position(ifStmt.Pos()).Line,
-					Msg:  fmt.Sprintf("catch binds %q but the preceding let declares %q", placeholder.Binding, lhs.Name),
+					Msg:  fmt.Sprintf("catch binds %q but the preceding %s %q", placeholder.Binding, verb, lhs.Name),
 				}
 				return
 			}
 			if usedAssignments[assignment.Pos()] {
-				processErr = &Error{File: filename, Line: fset.Position(ifStmt.Pos()).Line, Msg: "a let statement can only have one catch block"}
+				message := "a let statement can only have one catch block"
+				if reassignment {
+					message = "an assignment statement can only have one catch block"
+				}
+				processErr = &Error{File: filename, Line: fset.Position(ifStmt.Pos()).Line, Msg: message}
 				return
 			}
 			if placeholder.ErrorName == "_" {
@@ -93,6 +110,10 @@ func resolveCatches(filename string, source []byte, catches []catchPlaceholder) 
 			lhsEnd := offsetInFile(fset, lhs.End())
 			headerStart := offsetInFile(fset, ifStmt.If)
 			headerEnd := offsetInFile(fset, ifStmt.Body.Lbrace) + 1
+			if reassignment {
+				assignmentStart := offsetInFile(fset, assignment.Pos())
+				edits = append(edits, Edit{Start: assignmentStart, End: assignmentStart, Replace: []byte("var " + placeholder.ErrorName + " error; ")})
+			}
 			edits = append(edits,
 				Edit{Start: lhsEnd, End: lhsEnd, Replace: []byte(", " + placeholder.ErrorName)},
 				Edit{Start: headerStart, End: headerEnd, Replace: []byte("if " + placeholder.ErrorName + " != nil {")},
@@ -121,7 +142,7 @@ func resolveCatches(filename string, source []byte, catches []catchPlaceholder) 
 	}
 	for _, placeholder := range catches {
 		if !handled[placeholder.Marker] {
-			return nil, &Error{File: filename, Line: placeholder.Line, Msg: "catch must directly follow a let statement"}
+			return nil, &Error{File: filename, Line: placeholder.Line, Msg: "catch must directly follow a let or assignment statement"}
 		}
 	}
 	return applyEdits(source, edits), nil

@@ -14,11 +14,7 @@ function main() {
     value = third ?? fourth
 }
 `)
-	prepared, err := Prepare("main.fgo", source)
-	if err != nil {
-		t.Fatalf("Prepare: %v", err)
-	}
-	text := string(prepared.Source)
+	text, _ := prepareAndParseGo(t, "main.fgo", source)
 	for _, expected := range []string{
 		"value := first(); if value == nil { value = second(1) }",
 		"value = third; if value == nil { value = fourth }",
@@ -30,8 +26,8 @@ function main() {
 	if strings.Contains(text, "??") {
 		t.Errorf("?? leaked into prepared source:\n%s", text)
 	}
-	if countLines(source) != countLines(prepared.Source) {
-		t.Errorf("line count changed: %d -> %d", countLines(source), countLines(prepared.Source))
+	if countLines(source) != countLines([]byte(text)) {
+		t.Errorf("line count changed: %d -> %d", countLines(source), countLines([]byte(text)))
 	}
 }
 
@@ -45,14 +41,10 @@ function main() {
     var items: int[] = ok ? int[]{1, 2} : null
 }
 `)
-	prepared, err := Prepare("main.fgo", source)
-	if err != nil {
-		t.Fatalf("Prepare: %v", err)
-	}
-	text := string(prepared.Source)
+	text, _ := prepareAndParseGo(t, "main.fgo", source)
 	for _, expected := range []string{
-		`var label string; if isN { label = "b" } else { label = "c" }`,
-		`var count int; if flag { count = compute(1, 2) } else { count = 0 }`,
+		`if isN { label = "b" } else { label = "c" }`,
+		`if flag { count = compute(1, 2) } else { count = 0 }`,
 		`var items []int; if ok { items = []int{1, 2} } else { items = nil }`,
 	} {
 		if !strings.Contains(text, expected) {
@@ -62,8 +54,64 @@ function main() {
 	if strings.Contains(text, "?") {
 		t.Errorf("ternary syntax leaked into prepared source:\n%s", text)
 	}
-	if countLines(source) != countLines(prepared.Source) {
-		t.Errorf("line count changed: %d -> %d", countLines(source), countLines(prepared.Source))
+	if countLines(source) != countLines([]byte(text)) {
+		t.Errorf("line count changed: %d -> %d", countLines(source), countLines([]byte(text)))
+	}
+}
+
+/// Agent:::TestTernaryAssignmentAndCoalesceReassignment support typed declarations then reassignment
+func TestTernaryAssignmentAndCoalesceReassignment(t *testing.T) {
+	source := []byte(`package main
+
+function main() {
+    var string label
+    label = isN ? "b" : "c"
+    var values: int[] = null
+    values = values ?? int[]{1}
+    var count: int
+    count = flag ? compute(1, 2) : 0
+}
+`)
+	text, _ := prepareAndParseGo(t, "main.fgo", source)
+	for _, expected := range []string{
+		`if isN { label = "b" } else { label = "c" }`,
+		`values = values; if values == nil { values = []int{1} }`,
+		`if flag { count = compute(1, 2) } else { count = 0 }`,
+	} {
+		if !strings.Contains(text, expected) {
+			t.Errorf("prepared source does not contain %q\n%s", expected, text)
+		}
+	}
+	if countLines(source) != countLines([]byte(text)) {
+		t.Errorf("line count changed: %d -> %d", countLines(source), countLines([]byte(text)))
+	}
+}
+
+/// Agent:::TestTernarySelectorAssignment use temp values for selector targets
+func TestTernarySelectorAssignment(t *testing.T) {
+	source := []byte(`package main
+
+type Box struct {
+    Value: string
+}
+
+function main() {
+    let box = Box{}
+    box.Value = isN ? "b" : "c"
+    box.Value = flag ? "x" : "y"
+}
+`)
+	text, _ := prepareAndParseGo(t, "main.fgo", source)
+	for _, expected := range []string{
+		`___temp_variable_pick_teritary_1 := box.Value; if isN { ___temp_variable_pick_teritary_1 = "b" } else { ___temp_variable_pick_teritary_1 = "c" }; box.Value = ___temp_variable_pick_teritary_1`,
+		`___temp_variable_pick_teritary_2 := box.Value; if flag { ___temp_variable_pick_teritary_2 = "x" } else { ___temp_variable_pick_teritary_2 = "y" }; box.Value = ___temp_variable_pick_teritary_2`,
+	} {
+		if !strings.Contains(text, expected) {
+			t.Errorf("prepared source does not contain %q\n%s", expected, text)
+		}
+	}
+	if countLines(source) != countLines([]byte(text)) {
+		t.Errorf("line count changed: %d -> %d", countLines(source), countLines([]byte(text)))
 	}
 }
 
@@ -106,6 +154,11 @@ func TestConditionalSyntaxErrors(t *testing.T) {
 		{"ternary-nested", "package main\nfunc main() {\n    var string x = cond ? (other ? a : b) : c\n}\n"},
 		{"ternary-empty", "package main\nfunc main() {\n    var string x = cond ? : c\n}\n"},
 		{"ternary-not-first", "package main\nfunc main() {\n    f(); var string x = cond ? a : b\n}\n"},
+		{"ternary-call-receiver", "package main\nfunc main() {\n    get().field = cond ? a : b\n}\n"},
+		{"ternary-blank-lhs", "package main\nfunc main() {\n    _ = cond ? a : b\n}\n"},
+		{"coalesce-const", "package main\nfunc main() {\n    const string x = a ?? b\n}\n"},
+		{"ternary-const", "package main\nfunc main() {\n    const string x = cond ? a : b\n}\n"},
+		{"ternary-const-colon", "package main\nfunc main() {\n    const x: string = cond ? a : b\n}\n"},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

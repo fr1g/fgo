@@ -181,3 +181,144 @@ func TestProjectOverride(t *testing.T) {
 		t.Fatalf("display = %q", plan.DisplayName)
 	}
 }
+
+/// Agent:::TestAliasRulesPlan resolve += aliases beside original and rename names
+func TestAliasRulesPlan(t *testing.T) {
+	dir := t.TempDir()
+	overrideDir := filepath.Join(dir, "itsmygo")
+	if err := os.MkdirAll(overrideDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(overrideDir, "strings.itsmygo"), []byte("ToUpper += Uppercase\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(overrideDir, "strconv.itsmygo"), []byte("Atoi += ParseNumber\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	registry, err := Load(overrideDir)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	imports := importer.Default()
+	stringsPlan, err := PlanPackage(registry, "strings", imports)
+	if err != nil {
+		t.Fatalf("PlanPackage strings: %v", err)
+	}
+	if got := stringsPlan.Final["ToUpper"]; got != "ToUpper" {
+		t.Fatalf("ToUpper primary = %q, want ToUpper", got)
+	}
+	if got := stringsPlan.FinalNames["ToUpper"]; got != "ToUpper" {
+		t.Fatalf("FinalNames[ToUpper] = %q", got)
+	}
+	if got := stringsPlan.FinalNames["Uppercase"]; got != "ToUpper" {
+		t.Fatalf("FinalNames[Uppercase] = %q", got)
+	}
+	if _, renamed := stringsPlan.RenamedFrom["ToUpper"]; renamed {
+		t.Fatal("alias rule incorrectly marked original as renamed")
+	}
+	if _, ok := stringsPlan.MemberRules["ToUpper"]; !ok {
+		t.Fatal("alias rule did not mark original as having a formal rule")
+	}
+	if !containsString(stringsPlan.Aliases["ToUpper"], "Uppercase") {
+		t.Fatalf("Aliases[ToUpper] = %v", stringsPlan.Aliases["ToUpper"])
+	}
+	if rule := stringsPlan.AliasRules["Uppercase"]; !rule.Alias || !strings.Contains(rule.Text, "+=") {
+		t.Fatalf("AliasRules[Uppercase] = %+v", rule)
+	}
+
+	strconvPlan, err := PlanPackage(registry, "strconv", imports)
+	if err != nil {
+		t.Fatalf("PlanPackage strconv: %v", err)
+	}
+	if got := strconvPlan.Final["Atoi"]; got != "ToInteger" {
+		t.Fatalf("Atoi primary = %q, want ToInteger", got)
+	}
+	for _, exportName := range []string{"ToInteger", "Atoi", "ParseNumber"} {
+		if got := strconvPlan.FinalNames[exportName]; got != "Atoi" {
+			t.Errorf("FinalNames[%s] = %q, want Atoi", exportName, got)
+		}
+	}
+	if !containsString(strconvPlan.Aliases["Atoi"], "Atoi") || !containsString(strconvPlan.Aliases["Atoi"], "ParseNumber") {
+		t.Fatalf("Aliases[Atoi] = %v", strconvPlan.Aliases["Atoi"])
+	}
+}
+
+/// Agent:::TestAliasRuleConflictsRejected reject invalid or colliding aliases
+func TestAliasRuleConflictsRejected(t *testing.T) {
+	cases := []string{
+		"ToUpper += ToLower\n",
+		"ToUpper += uppercase\n",
+		"strings += Str\n",
+	}
+	for _, content := range cases {
+		dir := t.TempDir()
+		overrideDir := filepath.Join(dir, "itsmygo")
+		if err := os.MkdirAll(overrideDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(overrideDir, "strings.itsmygo"), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		registry, err := Load(overrideDir)
+		if err != nil {
+			t.Fatalf("Load: %v", err)
+		}
+		if _, err := PlanPackage(registry, "strings", importer.Default()); err == nil {
+			t.Errorf("invalid alias rule %q was accepted", content)
+		}
+	}
+}
+
+/// Agent:::TestGlobalAliasRule apply global += rule when symbol exists
+func TestGlobalAliasRule(t *testing.T) {
+	dir := t.TempDir()
+	overrideDir := filepath.Join(dir, "itsmygo")
+	if err := os.MkdirAll(overrideDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(overrideDir, "core.itsmygo"), []byte("*.ToUpper += *.Uppercase\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	registry, err := Load(overrideDir)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	plan, err := PlanPackage(registry, "strings", importer.Default())
+	if err != nil {
+		t.Fatalf("PlanPackage: %v", err)
+	}
+	if got := plan.FinalNames["Uppercase"]; got != "ToUpper" {
+		t.Fatalf("global alias not resolved: %q", got)
+	}
+}
+
+/// Agent:::containsString report whether values contains target
+func containsString(values []string, target string) bool {
+	for _, value := range values {
+		if value == target {
+			return true
+		}
+	}
+	return false
+}
+
+/// Agent:::TestFormatReadLineVirtualMember expose built-in ReadLine helper
+func TestFormatReadLineVirtualMember(t *testing.T) {
+	registry, err := Load("")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	plan, err := PlanPackage(registry, "fmt", importer.Default())
+	if err != nil {
+		t.Fatalf("PlanPackage fmt: %v", err)
+	}
+	if got := plan.FinalNames["ReadLine"]; got != "ReadLine" {
+		t.Fatalf("FinalNames[ReadLine] = %q", got)
+	}
+	if _, ok := plan.MemberRules["ReadLine"]; !ok {
+		t.Fatalf("MemberRules[ReadLine] missing")
+	}
+	if rule, ok := plan.VirtualRules["ReadLine"]; !ok || !strings.Contains(rule.Text, "ReadLine") {
+		t.Fatalf("VirtualRules[ReadLine] = %+v", rule)
+	}
+}

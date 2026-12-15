@@ -324,3 +324,78 @@ func TestTranspileRawDuplicateOriginalNames(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
+
+/// Agent:::TestTranspileWildErrorCapture single assignment captures and prints error
+func TestTranspileWildErrorCapture(t *testing.T) {
+	source := []byte(`package main
+
+import "fmt"
+
+function read(ok: bool) returns (value: string) throws err {
+    if !ok {
+        return "fallback", Format.ErrorFormatted("bad read")
+    }
+    return "ok"
+}
+
+function main() {
+    var string s
+    s = read(true)
+    Format.PrintLine(s)
+    s = read(false)
+    Format.PrintLine(s)
+}
+`)
+	result, err := testContext(t).Transpile("main.fgo", source, "main.fgo")
+	if err != nil {
+		t.Fatalf("Transpile: %v", err)
+	}
+	text := string(result.Source)
+	for _, fragment := range []string{
+		"var ___temp_wild_error_1 error; s, ___temp_wild_error_1 = read(true); if ___temp_wild_error_1 != nil { fgo_fmt.PrintLine(___temp_wild_error_1) }",
+		"var ___temp_wild_error_2 error; s, ___temp_wild_error_2 = read(false); if ___temp_wild_error_2 != nil { fgo_fmt.PrintLine(___temp_wild_error_2) }",
+	} {
+		if !strings.Contains(text, fragment) {
+			t.Errorf("generated source does not contain %q\n%s", fragment, text)
+		}
+	}
+}
+
+/// Agent:::TestTranspileWildErrorInjectsFmt add fmt wrapper when missing
+func TestTranspileWildErrorInjectsFmt(t *testing.T) {
+	source := []byte(`package main
+
+function read() returns (value: string) throws err {
+    return "ok", null
+}
+
+function main() {
+    var string s
+    s = read()
+    _ = s
+}
+`)
+	result, err := testContext(t).Transpile("main.fgo", source, "main.fgo")
+	if err != nil {
+		t.Fatalf("Transpile: %v", err)
+	}
+	text := string(result.Source)
+	if !strings.Contains(text, "___temp_wild_error_1") {
+		t.Fatalf("wild error temp was not generated:\n%s", text)
+	}
+	if !strings.Contains(text, `import fgo_fmt "example.com/app/fgo_std/fmt"`) {
+		t.Errorf("fmt wrapper import was not injected:\n%s", text)
+	}
+}
+
+/// Agent:::TestTranspileErrorShowsSourceLine include source line on transpile errors
+func TestTranspileErrorShowsSourceLine(t *testing.T) {
+	source := []byte("package main\n\nimport { Format }\n\nfunction main() {\n    Format.NoSuchMember(\"x\")\n}\n")
+	_, err := testContext(t).Transpile("main.fgo", source, "main.fgo")
+	if err == nil {
+		t.Fatal("expected transpile error")
+	}
+	if !strings.Contains(err.Error(), "Format.NoSuchMember") {
+		t.Fatalf("transpile error does not show source line:\n%s", err.Error())
+	}
+}

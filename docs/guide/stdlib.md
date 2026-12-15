@@ -26,7 +26,7 @@ Text.ToInteger("42")
 
 ## 成员名
 
-只改缩写、怪大小写或语义不清的名字；已符合 formal 要求的名字保留。`core.itsmygo` 还定义了跨包的全局规则，例如 `*.Println = *.PrintLine`、`*.Printf = *.PrintFormat`，所以 `log.PrintLine`、`log.FatalFormat` 也可用。
+只改缩写、怪大小写或语义不清的名字；已符合 formal 要求的名字保留。`core.itsmygo` 还定义了跨包的全局规则，例如 `*.Println = *.PrintLine`、`*.Printf = *.PrintFormat`，所以 `log.PrintLine`、`log.FatalFormat` 也可用。规则也可以用 `+=` 创建别名（保留原名并生成别名包装，所有模式下原名和别名都可用）。
 
 ```fgo
 fmt.Println      -> Format.PrintLine
@@ -38,6 +38,19 @@ strconv.ParseInt -> Text.ParseInt
 strings.ToUpper  -> String.ToUpper
 os.RemoveAll     -> OS.RemoveAll
 ```
+
+## 标准输入助手
+
+`Format.ReadLine` 是 FGO 内置的提示输入助手，读取标准输入一整行并返回 `(string, error)`：
+
+```fgo
+let input = Format.ReadLine("Please input your Code: ")
+catch input as inputError {
+    Format.PrintLine(inputError)
+}
+```
+
+可选传入一个提示字符串；它不是 Go `fmt` 的成员，在三种用户模式下都可用。
 
 ## 两种写法
 

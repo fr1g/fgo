@@ -2,6 +2,10 @@
 
 下面按“Go → FGO”列出主要差异。细节见对应章节。
 
+## 用户模式
+
+FGO 支持三种用户模式，通过项目根目录 `.fgo/fgoflags`（JSON）切换：`wild` 为默认现状，`pure` 严格限制只能使用 FGO 语法和正式名称（Go 原样块只警告），`learner` 保留 FGO 兜底但把 Go 使用注意事项作为翻译期警告输出。详见[方言规范的“用户模式”](/spec/index)。
+
 ## 总表
 
 | Go | FGO |
@@ -117,7 +121,7 @@ catch value as err {
 }
 ```
 
-`let` 是 `:=` 的替代，`:=` 在 FGO 中是错误（`@` 原样块内除外）。`catch` 支持紧跟在只声明一个变量的 `let` 后面的绑定形式，也支持只返回 `error` 的表达式形式：
+`let` 是 `:=` 的替代，`:=` 在 FGO 中是错误（`@` 原样块内除外）。`catch` 支持紧跟在只声明一个变量的 `let` 或单变量重新赋值后面的绑定形式，也支持只返回 `error` 的表达式形式：
 
 ```fgo
 catch useFunction() as err {
@@ -147,19 +151,24 @@ let value = first() ?? fallback()
 value := first(); if value == nil { value = fallback() }
 ```
 
-FGO 的三元表达式要求显式类型，并且只能在单变量 `var` 声明的初始化器中使用：
+FGO 的三元表达式用于单变量赋值，声明时需要显式类型；已声明变量可直接再次赋值：
 
 ```fgo
 var string a = isN ? "b" : "c"
+var string label
+label = isN ? "b" : "c"
+box.Value = isN ? "b" : "c"
 ```
 
 生成：
 
 ```go
 var a string; if isN { a = "b" } else { a = "c" }
+if isN { label = "b" } else { label = "c" }
+___temp_variable_pick_teritary_1 := box.Value; if isN { ___temp_variable_pick_teritary_1 = "b" } else { ___temp_variable_pick_teritary_1 = "c" }; box.Value = ___temp_variable_pick_teritary_1
 ```
 
-两者都只计算需要的分支/右侧表达式，不支持嵌套或作为任意表达式的一部分。
+两者都只计算需要的分支/右侧表达式，不支持嵌套或作为任意表达式的一部分；`??` 的赋值形式可用于提前声明（含显式类型）的变量再次赋值（左侧需为可空类型）；三元支持已声明变量和 `obj.field` 简单选择器目标。`const`（即使带显式类型）不支持 `??` 和三元：Go 常量只能是 bool/数值/字符串等常量类型，不能是可空类型，也不能在 if/else 中被赋值或参与语句级降级；三元条件也没有被转译期常量求值，因此无法生成 const 初始化表达式。
 
 ## 返回值
 
@@ -217,6 +226,22 @@ var value: any = null
 ```
 
 `.fgo` 里出现 `nil` 会报错；`@` 原样块和独立的 `.go` 文件不受影响。
+
+## 模板字符串
+
+Go 没有内建模板字符串；FGO 在原始字符串前加 `$`：
+
+```fgo
+let name = "fgo"
+let count = 3
+Format.PrintLine($`hello ${name}: ${count}`)
+```
+
+`${变量}` 和 `${表达式}`（如 `${err.Error()}`）会转译为 `fmt.Sprint` 字符串转换；复杂表达式先写入 `___temp_string_insert_placement_序号` 临时变量。`${}` 为空、变量在当前作用域不存在或内容不合法时原样保留。详细规则见[方言规范](/spec/index)。
+
+## 静默失败
+
+FGO 允许单变量赋值省略已知 `(T, error)` 调用的 error：转译器用 `___temp_wild_error_序号` 接住并打印 error 到标准输出后忽略。需要显式处理错误时仍使用 `catch` 或检查 error。
 
 ## 数组和切片
 

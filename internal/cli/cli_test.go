@@ -333,7 +333,7 @@ function main() {
 }
 
 function failOnly() throws {
-    return Format.ErrorFormat("only-error")
+    return Format.ErrorFormatted("only-error")
 }
 `,
 	})
@@ -353,6 +353,114 @@ function failOnly() throws {
 		if !strings.Contains(text, fragment) {
 			t.Errorf("generated source does not contain %q\n%s", fragment, text)
 		}
+	}
+}
+
+/// Agent:::TestTemplateLiteralEndToEnd compile and run $`...` template strings
+func TestTemplateLiteralEndToEnd(t *testing.T) {
+	mainSource := strings.Join([]string{
+		"package main",
+		"",
+		`import "fmt"`,
+		"",
+		"function greet(name: string, count: int, ok: bool) returns string {",
+		"    return $`hello ${name}:${count}:${ok}`",
+		"}",
+		"",
+		"function main() {",
+		"    let name = \"fgo\"",
+		"    let count = 42",
+		"    let ok = true",
+		"    Format.PrintLine(greet(name, count, ok))",
+		"    Format.PrintLine($`keep ${} ${missing} ${ name }`)",
+		"    let outer = \"out\"",
+		"    if true {",
+		"        let inner = \"in\"",
+		"        Format.PrintLine($`${outer}-${inner}`)",
+		"    }",
+		"    Format.PrintLine($`${outer}-${inner}`)",
+		"    Format.PrintLine($`line1",
+		"line2 ${count}`)",
+		"    let methodErr = Format.ErrorFormatted(\"boom\")",
+		"    Format.PrintLine($`method=${methodErr.Error()}`)",
+		"}",
+		"",
+	}, "\n")
+	withTempProject(t, map[string]string{
+		"go.mod":   "module example.com/template\n\ngo 1.27\n",
+		"main.fgo": mainSource,
+	})
+	code, stdout, stderr := runCli(t, "run", ".")
+	if code != 0 {
+		t.Fatalf("fgo run exited %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	for _, expected := range []string{
+		"hello fgo:42:true",
+		"keep ${} ${missing} ${ name }",
+		"out-in",
+		"out-${inner}",
+		"line1\nline2 42",
+		"method=boom",
+	} {
+		if !strings.Contains(stdout, expected) {
+			t.Fatalf("unexpected template output missing %q:\n%s", expected, stdout)
+		}
+	}
+	generated, err := os.ReadFile(filepath.Join(".gengo", "main_fgo.go"))
+	if err != nil {
+		t.Fatalf("read generated file: %v", err)
+	}
+	if !strings.Contains(string(generated), "FormatValue") {
+		t.Fatalf("generated source does not use fmt wrapper FormatValue:\n%s", generated)
+	}
+	if !strings.Contains(string(generated), "___temp_string_insert_placement_1 := methodErr.Error()") {
+		t.Fatalf("method call interpolation temp variable missing:\n%s", generated)
+	}
+}
+
+/// Agent:::TestTemplateLiteralExistingFmtImport reuse existing fmt import
+func TestTemplateLiteralExistingFmtImport(t *testing.T) {
+	mainSource := strings.Join([]string{
+		"package main",
+		"",
+		`import "fmt"`,
+		"",
+		"function main() {",
+		"    let name = \"fgo\"",
+		"    let label = $`hello ${name}`",
+		"    _ = label",
+		"}",
+		"",
+	}, "\n")
+	withTempProject(t, map[string]string{
+		"go.mod":   "module example.com/templateexisting\n\ngo 1.27\n",
+		"main.fgo": mainSource,
+	})
+	code, stdout, stderr := runCli(t, "run", ".")
+	if code != 0 {
+		t.Fatalf("fgo run exited %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+}
+
+/// Agent:::TestTemplateLiteralInjectedImport compile template without user imports
+func TestTemplateLiteralInjectedImport(t *testing.T) {
+	mainSource := strings.Join([]string{
+		"package main",
+		"",
+		"function main() {",
+		"    let name = \"fgo\"",
+		"    let label = $`hello ${name}`",
+		"    _ = label",
+		"}",
+		"",
+	}, "\n")
+	withTempProject(t, map[string]string{
+		"go.mod":   "module example.com/templateimport\n\ngo 1.27\n",
+		"main.fgo": mainSource,
+	})
+	code, stdout, stderr := runCli(t, "run", ".")
+	if code != 0 {
+		t.Fatalf("fgo run exited %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
 }
 
@@ -385,6 +493,22 @@ function main() {
 
     var string pick = number == 2 ? "two" : "other"
     Format.PrintLine(pick)
+
+    var string reassigned
+    reassigned = true ? "reassigned-yes" : "reassigned-no"
+    Format.PrintLine(reassigned)
+
+    var ints: int[] = null
+    ints = ints ?? int[]{7}
+    Format.PrintLine(ints[0])
+
+    let box = Box{}
+    box.Value = true ? "field-yes" : "field-no"
+    Format.PrintLine(box.Value)
+}
+
+type Box struct {
+    Value: string
 }
 `,
 	})
@@ -392,7 +516,7 @@ function main() {
 	if code != 0 {
 		t.Fatalf("fgo run exited %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	for _, line := range []string{"9", "3", "yes", "2", "two"} {
+	for _, line := range []string{"9", "3", "yes", "2", "two", "reassigned-yes", "7", "field-yes"} {
 		if !strings.Contains(stdout, line) {
 			t.Fatalf("unexpected conditional output missing %q:\n%s", line, stdout)
 		}
@@ -522,6 +646,28 @@ func TestRawOnlyOriginalImport(t *testing.T) {
 	}
 }
 
+/// Agent:::TestReturnFromNormalizationThroughCli reject implicit passthrough via fgo
+func TestReturnFromNormalizationThroughCli(t *testing.T) {
+	withTempProject(t, map[string]string{
+		"go.mod": "module example.com/returnfrom\n\ngo 1.27\n",
+		"main.fgo": `package main
+
+function pair() returns (int, string) {
+    return makePair()
+}
+
+function main() {}
+`,
+	})
+	code, _, stderr := runCli(t, "transpile")
+	if code == 0 {
+		t.Fatal("transpile accepted implicit multi-value passthrough")
+	}
+	if !strings.Contains(stderr, "return from") {
+		t.Fatalf("error does not require return from:\n%s", stderr)
+	}
+}
+
 /// Agent:::TestThrowsReturnAutoNilEndToEnd compile auto nil and explicit error returns
 func TestThrowsReturnAutoNilEndToEnd(t *testing.T) {
 	withTempProject(t, map[string]string{
@@ -535,7 +681,20 @@ function get() returns (value: string) throws err {
 }
 
 function fail() returns (value: string) throws err {
-    return "fallback", Format.ErrorFormat("boom")
+    return "fallback", Format.ErrorFormatted("boom")
+}
+
+function check(code: string) throws err {
+    if code == "bad" {
+        err = Format.ErrorFormatted("bad code")
+    }
+}
+
+function read(ok: bool) returns (value: string) throws err {
+    if !ok {
+        return "fallback", Format.ErrorFormatted("read failed")
+    }
+    return "ok"
 }
 
 function main() {
@@ -548,6 +707,17 @@ function main() {
     catch bad as badErr {
         Format.PrintLine("caught:", badErr, bad)
     }
+    catch check("bad") as checkErr {
+        Format.PrintLine("checked:", checkErr)
+    }
+    catch check("good") as checkErr {
+        Format.PrintLine("unexpected:", checkErr)
+    }
+    var string scanned
+    scanned = read(true)
+    Format.PrintLine("wild:", scanned)
+    scanned = read(false)
+    Format.PrintLine("after:", scanned)
 }
 `,
 	})
@@ -555,8 +725,19 @@ function main() {
 	if code != 0 {
 		t.Fatalf("fgo run exited %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	if !strings.Contains(stdout, "value-ok") || !strings.Contains(stdout, "caught: boom fallback") {
-		t.Fatalf("unexpected output:\n%s", stdout)
+	for _, expected := range []string{"value-ok", "caught: boom fallback", "checked: bad code", "wild: ok", "read failed", "after: fallback"} {
+		if !strings.Contains(stdout, expected) {
+			t.Fatalf("unexpected output missing %q:\n%s", expected, stdout)
+		}
+	}
+	generated, err := os.ReadFile(filepath.Join(".gengo", "main_fgo.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fragment := range []string{"___temp_wild_error_1", "___temp_wild_error_2", "return }"} {
+		if !strings.Contains(string(generated), fragment) {
+			t.Errorf("generated source missing %q:\n%s", fragment, generated)
+		}
 	}
 }
 

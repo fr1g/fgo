@@ -13,8 +13,9 @@ const {
 const source = `package main
 
 import {
-    Format,
+    Format as F,
     String,
+    BufferIO as Buffer,
     @"strconv",
 }
 
@@ -42,7 +43,10 @@ test('collects lexical FGO names', () => {
   assert.ok(symbols.functions.has('main'))
   assert.ok(symbols.classes.has('Saber'))
   assert.ok(symbols.packages.has('Format'))
+  assert.ok(symbols.packages.has('F'))
   assert.ok(symbols.packages.has('String'))
+  assert.ok(symbols.packages.has('BufferIO'))
+  assert.ok(symbols.packages.has('Buffer'))
   assert.ok(symbols.packages.has('strconv'))
 })
 
@@ -54,11 +58,19 @@ test('matches prefixes without case', () => {
 
 test('provides package members', () => {
   assert.ok(membersFor('Format').includes('PrintLine'))
+  assert.ok(membersFor('Format').includes('ReadLine'))
+  assert.ok(membersFor('Format').includes('CollectTextParsed'))
+  assert.ok(membersFor('Format').includes('ReaderScan'))
   assert.ok(membersFor('String').includes('ToUpper'))
+  assert.ok(membersFor('BufferIO').includes('NewScanner'))
+  assert.ok(membersFor('OS').includes('Input'))
+  assert.ok(membersFor('OS').includes('Output'))
+  assert.ok(membersFor('OS').includes('ErrorOutput'))
   assert.deepEqual(membersFor('Unknown'), [])
 })
 
 test('provides conditional snippets', () => {
   assert.ok(BASIC_SYMBOLS.some((symbol) => symbol.label === '??'))
   assert.ok(BASIC_SYMBOLS.some((symbol) => symbol.label.includes('?')))
+  assert.ok(BASIC_SYMBOLS.some((symbol) => symbol.detail === '模板字符串'))
 })
