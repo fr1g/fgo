@@ -3,7 +3,7 @@ layout: home
 
 hero:
   name: FGO
-  text: Formal Go
+  text: Formal/Go
   tagline: 更可读的 Go 表层方言。标准库正式命名、源码转译、零三方依赖。
   actions:
     - theme: brand
