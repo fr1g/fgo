@@ -27,6 +27,23 @@ func resolveCatches(filename string, source []byte, catches []catchPlaceholder) 
 	edits := make([]Edit, 0, len(catches)*2)
 	var processErr error
 
+	identifiers := map[string]bool{}
+	for _, placeholder := range catches {
+		if placeholder.Binding != "" {
+			identifiers[placeholder.Binding] = true
+		}
+		if placeholder.ErrorName != "" {
+			identifiers[placeholder.ErrorName] = true
+		}
+	}
+	ast.Inspect(file, func(node ast.Node) bool {
+		if ident, ok := node.(*ast.Ident); ok {
+			identifiers[ident.Name] = true
+		}
+		return true
+	})
+	tempCounter := 0
+
 	processList := func(statements []ast.Stmt) {
 		if processErr != nil {
 			return
@@ -111,13 +128,19 @@ func resolveCatches(filename string, source []byte, catches []catchPlaceholder) 
 			headerStart := offsetInFile(fset, ifStmt.If)
 			headerEnd := offsetInFile(fset, ifStmt.Body.Lbrace) + 1
 			if reassignment {
+				tempName := nextCatchTempName(identifiers, &tempCounter)
 				assignmentStart := offsetInFile(fset, assignment.Pos())
-				edits = append(edits, Edit{Start: assignmentStart, End: assignmentStart, Replace: []byte("var " + placeholder.ErrorName + " error; ")})
+				edits = append(edits, Edit{Start: assignmentStart, End: assignmentStart, Replace: []byte("var " + tempName + " error; ")})
+				edits = append(edits,
+					Edit{Start: lhsEnd, End: lhsEnd, Replace: []byte(", " + tempName)},
+					Edit{Start: headerStart, End: headerEnd, Replace: []byte("if " + placeholder.ErrorName + " := " + tempName + "; " + placeholder.ErrorName + " != nil {")},
+				)
+			} else {
+				edits = append(edits,
+					Edit{Start: lhsEnd, End: lhsEnd, Replace: []byte(", " + placeholder.ErrorName)},
+					Edit{Start: headerStart, End: headerEnd, Replace: []byte("if " + placeholder.ErrorName + " != nil {")},
+				)
 			}
-			edits = append(edits,
-				Edit{Start: lhsEnd, End: lhsEnd, Replace: []byte(", " + placeholder.ErrorName)},
-				Edit{Start: headerStart, End: headerEnd, Replace: []byte("if " + placeholder.ErrorName + " != nil {")},
-			)
 			handled[placeholder.Marker] = true
 			usedAssignments[assignment.Pos()] = true
 		}
@@ -146,6 +169,21 @@ func resolveCatches(filename string, source []byte, catches []catchPlaceholder) 
 		}
 	}
 	return applyEdits(source, edits), nil
+}
+
+/// Agent:::nextCatchTempName allocate a unique temp name for reassignment catch
+func nextCatchTempName(identifiers map[string]bool, counter *int) string {
+	for {
+		*counter = *counter + 1
+		name := "___temp_err"
+		if *counter > 1 {
+			name = fmt.Sprintf("___temp_err_%d", *counter)
+		}
+		if !identifiers[name] {
+			identifiers[name] = true
+			return name
+		}
+	}
 }
 
 /// Agent:::catchParseError convert a parser error into a dialect error

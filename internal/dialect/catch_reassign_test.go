@@ -29,11 +29,14 @@ function main() {
 }
 `)
 	text, _ := prepareAndParseGo(t, "main.fgo", source)
-	if !strings.Contains(text, "var inputErr1 error; input, inputErr1 = read(true)") {
-		t.Fatalf("reassignment catch did not declare and bind error variable:\n%s", text)
+	if !strings.Contains(text, "var ___temp_err error; input, ___temp_err = read(true)") {
+		t.Fatalf("reassignment catch did not use hidden temp variable:\n%s", text)
 	}
-	if !strings.Contains(text, "if inputErr1 != nil {") || !strings.Contains(text, "if inputErr2 != nil {") {
+	if !strings.Contains(text, "if inputErr1 := ___temp_err; inputErr1 != nil {") || !strings.Contains(text, "if inputErr2 := ___temp_err_2; inputErr2 != nil {") {
 		t.Fatalf("reassignment catch header was not rewritten:\n%s", text)
+	}
+	if strings.Contains(text, "var inputErr1 error") || strings.Contains(text, "var inputErr2 error") {
+		t.Fatalf("reassignment catch declared user error variable in outer scope:\n%s", text)
 	}
 	if countLines(source) != countLines([]byte(text)) {
 		t.Fatalf("line count changed: %d -> %d", countLines(source), countLines([]byte(text)))
@@ -51,5 +54,77 @@ func TestCatchAfterReassignmentErrors(t *testing.T) {
 		if _, err := Prepare("main.fgo", []byte(source)); err == nil {
 			t.Fatalf("invalid reassignment catch accepted:\n%s", source)
 		}
+	}
+}
+
+/// Agent:::TestCatchAfterReassignmentUsesHiddenTemps isolate error variable in catch scope
+func TestCatchAfterReassignmentUsesHiddenTemps(t *testing.T) {
+	source := []byte(`package main
+
+function first() returns (value: string) throws err {
+    return "a"
+}
+
+function second() returns (value: string) throws err {
+    return "b"
+}
+
+function main() {
+    var string a
+    var string b
+    a = first()
+    catch a as err {
+        Format.PrintLine(err)
+    }
+    b = second()
+    catch b as err {
+        Format.PrintLine(err)
+    }
+}
+`)
+	text, _ := prepareAndParseGo(t, "main.fgo", source)
+	if strings.Contains(text, "var err error") {
+		t.Fatalf("reassignment catch declared err in outer scope:\n%s", text)
+	}
+	for _, expected := range []string{
+		"var ___temp_err error; a, ___temp_err = first()",
+		"if err := ___temp_err; err != nil {",
+		"var ___temp_err_2 error; b, ___temp_err_2 = second()",
+		"if err := ___temp_err_2; err != nil {",
+	} {
+		if !strings.Contains(text, expected) {
+			t.Fatalf("prepared source missing %q:\n%s", expected, text)
+		}
+	}
+}
+
+/// Agent:::TestCatchAfterReassignmentAllowsUserErrVariable keep user err variable usable
+func TestCatchAfterReassignmentAllowsUserErrVariable(t *testing.T) {
+	source := []byte(`package main
+
+function first() returns (value: string) throws err {
+    return "a"
+}
+
+function main() {
+    var string a
+    var string err = "mine"
+    Format.PrintLine(err)
+    a = first()
+    catch a as err {
+        Format.PrintLine(err)
+    }
+    Format.PrintLine(err)
+}
+`)
+	text, _ := prepareAndParseGo(t, "main.fgo", source)
+	if strings.Contains(text, "var err error") {
+		t.Fatalf("reassignment catch overwrote user err variable:\n%s", text)
+	}
+	if !strings.Contains(text, "var ___temp_err error; a, ___temp_err = first()") {
+		t.Fatalf("reassignment catch did not use hidden temp variable:\n%s", text)
+	}
+	if !strings.Contains(text, "if err := ___temp_err; err != nil {") {
+		t.Fatalf("reassignment catch did not scope error variable to catch block:\n%s", text)
 	}
 }

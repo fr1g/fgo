@@ -54,12 +54,14 @@ catch value as err {
 生成：
 
 ```go
-var err error
-value, err = readValue()
-if err != nil {
+var ___temp_err error
+value, ___temp_err = readValue()
+if err := ___temp_err; err != nil {
     panic(err)
 }
 ```
+
+错误变量 `err` 只在 catch 块内可见，因此外层仍可自由声明自己的 `err` 变量；隐藏临时变量按 `___temp_err`、`___temp_err_2`… 分配，不会冲突。
 
 函数只返回 `error` 时，可以直接对调用写 `catch`，不需要 `let`：
 
@@ -79,7 +81,7 @@ if err := useFunction(); err != nil {
 
 限制：
 
-- 绑定形式 `catch value as err { ... }` 支持紧随单变量 `let` 或单变量重新赋值；绑定名必须与前一语句的值变量一致，假定右侧返回 `(value, error)`。重新赋值形式生成 `var err error; value, err = ...`，不会创建同名的块内新变量。
+- 绑定形式 `catch value as err { ... }` 支持紧随单变量 `let` 或单变量重新赋值；绑定名必须与前一语句的值变量一致，假定右侧返回 `(value, error)`。`let` 形式的错误变量在当前作用域可见；重新赋值形式通过隐藏临时变量 `___temp_err` 和 `if err := ___temp_err; err != nil` 生成，错误变量仅作用于 catch 块，不会占用外层 `err` 名称，也不会遮蔽外层变量。
 - 表达式形式 `catch <表达式> as <错误名> { ... }` 用于只返回 `error` 的方法/函数调用，生成 `if <错误名> := <表达式>; <错误名> != nil { ... }`；错误变量作用域限于 catch 块，表达式不能为空。
 - 头必须一行。
 - 错误变量不能是 `_`，也不能与绑定变量同名。

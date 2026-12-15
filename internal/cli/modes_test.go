@@ -581,6 +581,26 @@ func TestReassignmentCatchEndToEnd(t *testing.T) {
 		"        }",
 		"    }",
 		"    Format.PrintLine(\"third:\", value)",
+		"    var string repeatedA",
+		"    var string repeatedB",
+		"    repeatedA = read(false)",
+		"    catch repeatedA as sharedErr {",
+		"        Format.PrintLine(\"shared1:\", sharedErr)",
+		"    }",
+		"    repeatedB = read(false)",
+		"    catch repeatedB as sharedErr {",
+		"        Format.PrintLine(\"shared2:\", sharedErr)",
+		"    }",
+		"    Format.PrintLine(\"repeatA:\", repeatedA)",
+		"    Format.PrintLine(\"repeatB:\", repeatedB)",
+		"    var string err = \"mine\"",
+		"    var string caughtValue",
+		"    caughtValue = read(false)",
+		"    catch caughtValue as err {",
+		"        Format.PrintLine(\"caught-err:\", err)",
+		"    }",
+		"    Format.PrintLine(\"caught-value:\", caughtValue)",
+		"    Format.PrintLine(\"own-err:\", err)",
 		"}",
 		"",
 	}, "\n")
@@ -592,10 +612,22 @@ func TestReassignmentCatchEndToEnd(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("fgo run exited %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	for _, expected := range []string{"first: ok", "caught: read failed", "second: fallback", "block: read failed", "third: fallback"} {
+	for _, expected := range []string{"first: ok", "caught: read failed", "second: fallback", "block: read failed", "third: fallback", "shared1: read failed", "shared2: read failed", "repeatA: fallback", "repeatB: fallback", "caught-err: read failed", "caught-value: fallback", "own-err: mine"} {
 		if !strings.Contains(stdout, expected) {
 			t.Fatalf("unexpected output missing %q:\n%s", expected, stdout)
 		}
+	}
+	generated, err := os.ReadFile(filepath.Join(".gengo", "main_fgo.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, forbidden := range []string{"var sharedErr error", "var err error", "var firstErr error", "var secondErr error"} {
+		if strings.Contains(string(generated), forbidden) {
+			t.Fatalf("generated source still declares user-facing catch error %q:\n%s", forbidden, generated)
+		}
+	}
+	if !strings.Contains(string(generated), "if sharedErr := ___temp_err") {
+		t.Fatalf("sharedErr was not scoped through hidden temp:\n%s", generated)
 	}
 }
 

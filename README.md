@@ -241,11 +241,11 @@ if err := useFunction(); err != nil {
 规则：
 
 - `catch` 有两种形式：
-  - `let value = f()` 或已有变量重新赋值 `value = f()` 后紧跟 `catch value as err { ... }`：`catch` 必须紧跟在只赋值一个变量的 `let` 或赋值语句之后，绑定名与该变量名一致，右侧表达式假定返回 `(value, error)`。`let` 形式生成 `value, err := f()`；赋值形式生成 `var err error; value, err = f()`，不会遮蔽外层变量。
+  - `let value = f()` 或已有变量重新赋值 `value = f()` 后紧跟 `catch value as err { ... }`：`catch` 必须紧跟在只赋值一个变量的 `let` 或赋值语句之后，绑定名与该变量名一致，右侧表达式假定返回 `(value, error)`。`let` 形式生成 `value, err := f()`；赋值形式使用隐藏临时变量 `___temp_err`（多处时依次 `___temp_err_2` 等）生成 `var ___temp_err error; value, ___temp_err = f()` 与 `if err := ___temp_err; err != nil { ... }`，错误变量 `err` 只作用域于 catch 块，不会占用或遮蔽外层同名变量。
   - `catch <表达式> as <错误名> { ... }`：用于只返回 `error` 的方法或函数调用，不需要前面的 `let`，生成 `if <错误名> := <表达式>; <错误名> != nil { ... }`；错误变量只在该 catch 块内可见。
 - catch 头必须在同一行，`{` 不能换行。
 - 错误变量不能是 `_`，也不能与绑定变量同名；表达式形式还必须提供非空表达式。
-- 错误变量与 let/赋值变量在绑定形式中一样在当前作用域可见，catch 之后仍可使用；表达式形式的错误变量作用域限于 catch 块。同一作用域重复使用相同错误变量名会触发 Go 的重复声明检查。
+- `let` 绑定形式的错误变量在当前作用域可见，catch 之后仍可使用；重新赋值绑定形式和表达式形式的错误变量作用域限于 catch 块，catch 之后不可见，因此外层可以自由声明和使用同名变量。隐藏临时变量按文件内顺序命名，避免冲突。
 - catch 块只在错误非 nil 时执行；若它正常结束，执行继续，绑定形式的 value 可能是零值。
 - 不支持 `if`/`for`/`switch` 初始化语句中的 `let` 或赋值后接 catch。
 

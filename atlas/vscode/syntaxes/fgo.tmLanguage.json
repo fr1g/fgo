@@ -46,10 +46,86 @@
       "name": "keyword.control.fgo"
     },
     {
+      "include": "#fgo_var_declarations"
+    },
+    {
       "include": "#statements"
     }
   ],
   "repository": {
+    "fgo_var_declarations": {
+      "patterns": [
+        {
+          "match": "\\b(var|const)\\s+(\\(?\\s*[A-Za-z_]\\w*(?:\\s*,\\s*[A-Za-z_]\\w*)*\\s*\\)?)\\s*:\\s*([^=\\n]+?)(?=\\s*(?:=|$))",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#keywords"
+                }
+              ]
+            },
+            "2": {
+              "patterns": [
+                {
+                  "include": "#delimiters"
+                },
+                {
+                  "match": "[A-Za-z_]\\w*",
+                  "name": "variable.other.assignment.go"
+                }
+              ]
+            },
+            "3": {
+              "patterns": [
+                {
+                  "match": "\\b(channel|from|function)\\b",
+                  "name": "keyword.control.fgo"
+                },
+                {
+                  "include": "#type-declarations-without-brackets"
+                },
+                {
+                  "match": "[A-Za-z_][\\w\\.]*(?:<[^>\\n]*>)?(?:\\[[^\\]\\n]*\\])*",
+                  "name": "entity.name.type.go"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "match": "\\b(var|const)\\s+((?:\\*|\\[\\])?(?:channel\\s+)?[A-Za-z_][\\w\\.]*(?:<[^>\\n]*>)?(?:\\[[^\\]\\n]*\\])*)\\s+([A-Za-z_]\\w*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#keywords"
+                }
+              ]
+            },
+            "2": {
+              "patterns": [
+                {
+                  "match": "\\b(channel|from|function)\\b",
+                  "name": "keyword.control.fgo"
+                },
+                {
+                  "include": "#type-declarations-without-brackets"
+                },
+                {
+                  "match": "[A-Za-z_][\\w\\.]*(?:<[^>\\n]*>)?(?:\\[[^\\]\\n]*\\])*",
+                  "name": "entity.name.type.go"
+                }
+              ]
+            },
+            "3": {
+              "name": "variable.other.assignment.go"
+            }
+          }
+        }
+      ]
+    },
+
     "after_control_variables": {
       "captures": {
         "1": {
@@ -1067,6 +1143,9 @@
     },
     "group-variables": {
       "patterns": [
+        {
+          "include": "#fgo_var_declarations"
+        },
         {
           "include": "#const_assignment"
         },

@@ -37,6 +37,66 @@
       "name": "keyword.operator.ternary.fgo"
     },
     {
+      "match": "\\b(var|const)\\s+(\\(?\\s*[A-Za-z_]\\w*(?:\\s*,\\s*[A-Za-z_]\\w*)*\\s*\\)?)\\s*:\\s*([^=\\n]+?)(?=\\s*(?:=|$))",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#keywords"
+            },
+            {
+              "match": "\\b(var|const)\\b",
+              "name": "keyword.declaration.go"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "match": "[A-Za-z_]\\w*",
+              "name": "variable.other.assignment.go"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "match": "\\b(bool|byte|error|complex(?:64|128)|float(?:32|64)|u?int(?:8|16|32|64)?|rune|string|uintptr|any)\\b",
+              "name": "storage.type.go"
+            },
+            {
+              "match": "[A-Za-z_][\\w\\.]*(?:<[^>\\n]*>)?(?:\\[[^\\]\\n]*\\])*",
+              "name": "entity.name.type.go"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "match": "\\b(var|const)\\s+((?:\\*|\\[\\])?(?:channel\\s+)?[A-Za-z_][\\w\\.]*(?:<[^>\\n]*>)?(?:\\[[^\\]\\n]*\\])*)\\s+([A-Za-z_]\\w*)",
+      "captures": {
+        "1": {
+          "match": "\\b(var|const)\\b",
+          "name": "keyword.declaration.go"
+        },
+        "2": {
+          "patterns": [
+            {
+              "match": "\\b(bool|byte|error|complex(?:64|128)|float(?:32|64)|u?int(?:8|16|32|64)?|rune|string|uintptr|any)\\b",
+              "name": "storage.type.go"
+            },
+            {
+              "match": "[A-Za-z_][\\w\\.]*(?:<[^>\\n]*>)?(?:\\[[^\\]\\n]*\\])*",
+              "name": "entity.name.type.go"
+            }
+          ]
+        },
+        "3": {
+          "name": "variable.other.assignment.go"
+        }
+      }
+    },
+    {
       "include": "source.go"
     }
   ]
