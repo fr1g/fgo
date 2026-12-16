@@ -1,6 +1,6 @@
 {
   "mode": "pure",
-  "userLanguage": "chs",
+  "userLanguage": "en",
   "scripts": {
     "dev": [
       "run",

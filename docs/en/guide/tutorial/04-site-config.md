@@ -7,13 +7,13 @@ The previous two chapters had the program read a name and generate a greeting. F
 Define a struct `SiteConfig` that keeps the address and directory together, and create a default configuration with a function. The program now prints the configuration:
 
 ```text
-站点地址：localhost:8080
-站点目录：web
+Site address: localhost:8080
+Site directory: web
 ```
 
 ## Change main.fgo to the Following
 
-<<< @/guide/tutorial/snippets/04-main.fgo
+<<< @/en/guide/tutorial/snippets/04-main.fgo
 
 This adds a type and a constructor:
 
@@ -33,8 +33,8 @@ fgo run .
 The program outputs:
 
 ```text
-站点地址：localhost:8080
-站点目录：web
+Site address: localhost:8080
+Site directory: web
 ```
 
 If there is an extra space in the output, check whether you split the text after the colon into multiple arguments of `Format.PrintLine`; `PrintLine` inserts a space between arguments. This chapter first concatenates "label and value" into one string before passing it in.

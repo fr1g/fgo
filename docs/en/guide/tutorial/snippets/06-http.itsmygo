@@ -1,0 +1,4 @@
+// net/http members used in this tutorial: Go name on the left, FGO formal name on the right.
+ListenAndServe = Listen
+FileServer = ServeFiles
+Dir = Directory

@@ -7,7 +7,7 @@ FGO is not a new language, but a readable projection of Go. The following princi
 All sugar must map directly to Go:
 
 ```text
-.fgo -> 预处理 -> .gengo 中的普通 Go -> Go 工具链
+.fgo -> preprocessing -> plain Go in .gengo -> Go toolchain
 ```
 
 ::: warning
@@ -57,9 +57,9 @@ Aliases exist for migration and interoperability, not to encourage long-term mix
 ## 5. Types bind to the immediately adjacent name
 
 ```fgo
-var string a, string b    // 允许
-var (a, b): string        // 允许
-var string a, b           // 禁止
+var string a, string b    // allowed
+var (a, b): string        // allowed
+var string a, b           // forbidden
 ```
 
 Shared types must repeat the type or use a parenthesized name group.

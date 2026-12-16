@@ -1,0 +1,35 @@
+package main
+
+import {
+    Format
+}
+
+function greeting(name: string) returns (message: string) { // [!code --]
+    message = "Hello, " + name + "!" // [!code --]
+    return // [!code --]
+} // [!code --]
+type SiteConfig struct { // [!code ++]
+    Address: string // [!code ++]
+    Directory: string // [!code ++]
+} // [!code ++]
+ // [!code ++]
+function defaultSiteConfig() returns (config: SiteConfig) { // [!code ++]
+    config = SiteConfig{ // [!code ++]
+        Address: "localhost:8080", // [!code ++]
+        Directory: "web", // [!code ++]
+    } // [!code ++]
+    return // [!code ++]
+} // [!code ++]
+
+function main() {
+    let name = Format.ReadLine("Enter your name: ") // [!code --]
+    catch name as inputError { // [!code --]
+        Format.PrintLine("Failed to read input: ", inputError) // [!code --]
+        return // [!code --]
+    } // [!code --]
+    let message = greeting(name) // [!code --]
+    Format.PrintLine(message) // [!code --]
+    let config = defaultSiteConfig() // [!code ++]
+    Format.PrintLine("Site address: " + config.Address) // [!code ++]
+    Format.PrintLine("Site directory: " + config.Directory) // [!code ++]
+}

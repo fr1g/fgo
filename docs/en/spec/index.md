@@ -444,7 +444,7 @@ Rules:
 
 ```fgo
 @`
-...逐字节保留的 Go 原文...
+...Go source preserved byte for byte...
 `@
 ```
 

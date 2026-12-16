@@ -1,0 +1,21 @@
+package main
+
+import {
+    Format
+}
+
+function greeting(name: string) returns (message: string) { // [!code ++]
+    message = "Hello, " + name + "!" // [!code ++]
+    return // [!code ++]
+} // [!code ++]
+ // [!code ++]
+function main() {
+    let name = Format.ReadLine("Enter your name: ")
+    catch name as inputError {
+        Format.PrintLine("Failed to read input: ", inputError)
+        return
+    }
+    Format.PrintLine("Hello, " + name + "!") // [!code --]
+    let message = greeting(name) // [!code ++]
+    Format.PrintLine(message) // [!code ++]
+}

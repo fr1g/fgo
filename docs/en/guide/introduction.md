@@ -9,10 +9,10 @@ Unless you are very confident.
 FGO (Formal Go) is a surface dialect of Go, not a new runtime or type system. It is implemented as a source-to-source translation layer:
 
 ```text
-.fgo 源码
-  ├─ 预处理：关键字、let、catch、控制结构、类型语法、import
-  ├─ 生成 .gengo/ 影子模块
-  └─ Go 工具链编译/测试/运行
+.fgo source
+  ├─ preprocessing: keywords, let, catch, control flow, type syntax, import
+  ├─ generate the .gengo/ shadow module
+  └─ Go toolchain build/test/run
 ```
 
 Therefore:

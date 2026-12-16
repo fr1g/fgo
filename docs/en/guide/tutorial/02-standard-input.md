@@ -7,22 +7,22 @@ The previous chapter's greeting was hardcoded. To make the program first ask "wh
 At runtime, first show a prompt, read the line containing your name, and then print a greeting that includes the name. After running `fgo run .` in a terminal, a complete interaction looks like this, where `Ada` is what you type:
 
 ```text
-请输入你的名字：Ada
+Enter your name: Ada
 Hello, Ada!
 ```
 
 ## Change main.fgo to the Following
 
-<<< @/guide/tutorial/snippets/02-main.fgo
+<<< @/en/guide/tutorial/snippets/02-main.fgo
 
 Green lines are new in this chapter, and red lines are deleted from the previous chapter. Red lines only help you see the changes and are not part of the new file; the copy button in the top-right corner of the code block skips them.
 
 The key code is these three statements:
 
 ```fgo
-let name = Format.ReadLine("请输入你的名字：")
+let name = Format.ReadLine("Enter your name: ")
 catch name as inputError {
-    Format.PrintLine("读取输入失败：", inputError)
+    Format.PrintLine("Failed to read input: ", inputError)
     return
 }
 ```
@@ -45,7 +45,7 @@ fgo run .
 When you see the prompt, type a name and press Enter:
 
 ```text
-请输入你的名字：Ada
+Enter your name: Ada
 Hello, Ada!
 ```
 
@@ -54,7 +54,7 @@ Try again and submit an empty line by pressing Enter directly. Reading itself su
 You can also test a read failure: after the prompt appears, press `Ctrl+D` in a macOS or Linux terminal, or `Ctrl+Z` then Enter in a Windows terminal, to end standard input. The program prints a read error and exits, for example:
 
 ```text
-请输入你的名字：读取输入失败： EOF
+Enter your name: Failed to read input:  EOF
 ```
 
 Here `EOF` means input has ended; the exact wording is provided by the system. The program does not treat this case as a normal name.
@@ -70,12 +70,12 @@ Here `EOF` means input has ended; the exact wording is provided by the system. T
 
 `Format.ReadLine` is a helper FGO provides for conveniently reading one line. If you plan to migrate fully to Go later, you will find that the more common approach with the Go standard library is to prepare a variable and then let `fmt.Scan` write what it reads into that variable. Below is a complete Go program that is not part of the `fgo-site` project and can be saved separately as `main.go`:
 
-<<< ../../../../example/doc-startup/02-standard-input-scan-go/main.go
+<<< @/en/guide/tutorial/snippets/02-scan-go-main.go
 
 Run `go run main.go` in the directory where you saved it, type `Ada`, and you get:
 
 ```text
-读取了 1 项： Ada
+Read 1 item(s): Ada
 ```
 
 This Go code does four things in order:
@@ -102,12 +102,12 @@ let count, scanErr = Format.Scan(out name)
 
 The original name `Scan` is already a valid FGO formal name, and the built-in table explicitly registers it as an official name, so **pure** mode can use `Format.Scan` directly without creating a project mapping table for it. Change `main.fgo` to the extended version below and it will run. Green marks lines added relative to the main program, and red marks deleted lines; the copy button skips red lines:
 
-<<< @/guide/tutorial/snippets/02-scan-main.fgo
+<<< @/en/guide/tutorial/snippets/02-scan-main.fgo
 
 As with the Go program in the previous section, enter `Ada` and run `fgo run .`, and it prints:
 
 ```text
-读取了 1 项： Ada
+Read 1 item(s): Ada
 ```
 
 This code still runs in **pure** mode and does not use native imports. It lays out the process of "prepare a variable first, then pass its address to Scan" directly, while `ReadLine` bundles the prompt, read, and error into one helper. This extension is optional: just restore the main version of `main.fgo` before continuing to the next chapter; the later configuration and server chapters do not depend on this branch.

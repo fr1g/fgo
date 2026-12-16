@@ -237,11 +237,11 @@ let count = 3
 Format.PrintLine($`hello ${name}: ${count}`)
 ```
 
-`${variable}` and `${expression}` (such as `${err.Error()}`) are translated into `fmt.Sprint` string conversions; complex expressions are first written to a temporary variable named `___temp_string_insert_placement_序号`. If `${}` is empty, the variable does not exist in the current scope, or the content is invalid, it is left as-is. See the [dialect spec](/en/spec/index) for detailed rules.
+`${variable}` and `${expression}` (such as `${err.Error()}`) are translated into `fmt.Sprint` string conversions; complex expressions are first written to a temporary variable named `___temp_string_insert_placement_N`. If `${}` is empty, the variable does not exist in the current scope, or the content is invalid, it is left as-is. See the [dialect spec](/en/spec/index) for detailed rules.
 
 ## Silent failure
 
-FGO allows single-variable assignment to omit the error of a call with a known `(T, error)` signature: the translator captures it in `___temp_wild_error_序号`, prints the error to stdout, and ignores it. When you need to handle errors explicitly, still use `catch` or check the error.
+FGO allows single-variable assignment to omit the error of a call with a known `(T, error)` signature: the translator captures it in `___temp_wild_error_N`, prints the error to stdout, and ignores it. When you need to handle errors explicitly, still use `catch` or check the error.
 
 ## Arrays and slices
 
@@ -269,10 +269,10 @@ FGO:
 ```fgo
 var name: string
 var count: int = 1
-// 或
+// or
 var string name
 var int count = 1
-// 共享类型
+// shared type
 var string first, string last
 var (first, last): string
 
@@ -287,7 +287,7 @@ A type applies only to the immediately adjacent name; `var string first, last` m
 A colon binds only to the immediately adjacent name:
 
 ```fgo
-var a, b: string = "a", "b"    // a 推断，b 是 string
+var a, b: string = "a", "b"    // a is inferred, b is string
 ```
 
 Function/method parameters must be explicit for each item:

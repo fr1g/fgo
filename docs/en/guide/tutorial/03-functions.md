@@ -7,13 +7,13 @@ The previous chapter could already read a name from standard input and concatena
 Define a `greeting` function that takes a name and returns greeting text, and call it from `main`. The runtime interaction is the same as in the previous chapter:
 
 ```text
-请输入你的名字：Ada
+Enter your name: Ada
 Hello, Ada!
 ```
 
 ## Change main.fgo to the Following
 
-<<< @/guide/tutorial/snippets/03-main.fgo
+<<< @/en/guide/tutorial/snippets/03-main.fgo
 
 The input part is the same as in the previous chapter; what is new is `greeting`:
 
@@ -44,7 +44,7 @@ fgo run .
 After entering `Ada`, the output is the same as in the previous chapter:
 
 ```text
-请输入你的名字：Ada
+Enter your name: Ada
 Hello, Ada!
 ```
 

@@ -7,12 +7,12 @@ The previous chapter put the address and directory into `SiteConfig`. If the dir
 Add two functions: `canServe` answers "can this configuration start", and `startupMessage` generates a prompt based on the answer. The program still only prints text and does not open a port. Under normal conditions it outputs:
 
 ```text
-正在提供目录 web：http://localhost:8080/
+Serving directory web: http://localhost:8080/
 ```
 
 ## Change main.fgo to the Following
 
-<<< @/guide/tutorial/snippets/05-main.fgo
+<<< @/en/guide/tutorial/snippets/05-main.fgo
 
 The two new functions each do one thing:
 
@@ -30,7 +30,7 @@ fgo run .
 It outputs:
 
 ```text
-正在提供目录 web：http://localhost:8080/
+Serving directory web: http://localhost:8080/
 ```
 
 ## Walk Through the Empty Directory Branch
@@ -38,7 +38,7 @@ It outputs:
 Open `main.fgo` and temporarily change `Directory: "web"` in `defaultSiteConfig` to `Directory: ""`; save it and run again:
 
 ```text
-未设置站点目录，服务不会启动
+Site directory is not set; the server will not start
 ```
 
 This shows the check is really working. After testing, change `Directory` back to `"web"` and run once more to confirm the original output returns. In the next chapter, the server's start condition will be handed to `canServe`; with an empty directory the program just prints the prompt and exits.

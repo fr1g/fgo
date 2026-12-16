@@ -12,7 +12,7 @@ This is not a reason to switch back to `wild`. FGO provides a project-level mapp
 
 Create `.fgo/itsmygo/net/http.itsmygo` at the project root with the following contents:
 
-<<< ../../../../example/doc-startup/06-http-server/.fgo/itsmygo/net/http.itsmygo
+<<< @/en/guide/tutorial/snippets/06-http.itsmygo
 
 On each line, the left side is the Go name and the right side is the FGO name:
 
@@ -26,7 +26,7 @@ These right-hand names take effect only in this project and must stay consistent
 
 Create `web/index.html` at the project root:
 
-<<< ../../../../example/doc-startup/06-http-server/web/index.html
+<<< @/en/guide/tutorial/snippets/06-index.html
 
 This file is not transpiled by FGO; the browser displays whatever it receives. The filename must be `index.html` because when the directory itself is accessed, the static file service looks for this default index page.
 
@@ -34,13 +34,13 @@ This file is not transpiled by FGO; the browser displays whatever it receives. T
 
 The complete contents are:
 
-<<< @/guide/tutorial/snippets/06-main.fgo
+<<< @/en/guide/tutorial/snippets/06-main.fgo
 
 Compared with the previous chapter, the import list has one more item, `HTTP`. Import items are separated by commas; a trailing comma after the last item is optional. The new addition in `main` is this call inside `if ready`:
 
 ```fgo
 catch HTTP.Listen(config.Address, HTTP.ServeFiles(HTTP.Directory(config.Directory))) as serveError {
-    Format.PrintLine("服务已停止：", serveError)
+    Format.PrintLine("Server stopped: ", serveError)
 }
 ```
 
@@ -64,7 +64,7 @@ fgo run .
 The program prints:
 
 ```text
-正在提供目录 web：http://localhost:8080/
+Serving directory web: http://localhost:8080/
 ```
 
 The terminal does not return to the prompt because the server is waiting for requests. Open `http://localhost:8080/` in a browser; you should see the title `Hello, FGO!` and the explanatory text on the page. You can also open another terminal to request the page and confirm a nonexistent address:
@@ -85,14 +85,14 @@ Return to the terminal and press `Ctrl+C` to stop the server. Pressing `Ctrl+C` 
 Leave the first server running, open another terminal, and run the same `fgo run .` in the project root. The second process completes the build and startup prompt but fails when listening on the port, then prints:
 
 ```text
-服务已停止： ... address already in use
+Server stopped:  ... address already in use
 ```
 
 The ellipsis represents the specific error text provided by the system, and the wording may differ across systems. What matters is that the error is caught by `catch` and the program exits normally instead of leaving an unhandled crash in the terminal. The first server keeps working on the occupied port.
 
 ### The Directory Is Not Set
 
-Temporarily change `Directory` in `defaultSiteConfig` to an empty string and run; Chapter 5's check makes `ready` equal to `false`. The program only prints `未设置站点目录，服务不会启动` and exits without entering `HTTP.Listen`. Remember to change it back to `"web"` after testing.
+Temporarily change `Directory` in `defaultSiteConfig` to an empty string and run; Chapter 5's check makes `ready` equal to `false`. The program only prints `Site directory is not set; the server will not start` and exits without entering `HTTP.Listen`. Remember to change it back to `"web"` after testing.
 
 ## Two Runtime Details
 

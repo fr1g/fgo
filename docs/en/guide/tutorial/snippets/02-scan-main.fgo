@@ -1,0 +1,21 @@
+package main
+
+import {
+    Format
+}
+
+function main() {
+    let name = Format.ReadLine("Enter your name: ") // [!code --]
+    catch name as inputError { // [!code --]
+        Format.PrintLine("Failed to read input: ", inputError) // [!code --]
+        return // [!code --]
+    } // [!code --]
+    Format.PrintLine("Hello, " + name + "!") // [!code --]
+    var name: string // [!code ++]
+    let count, scanErr = Format.Scan(out name) // [!code ++]
+    if scanErr != null { // [!code ++]
+        Format.PrintLine("Failed to read input: ", scanErr) // [!code ++]
+        return // [!code ++]
+    } // [!code ++]
+    Format.PrintLine("Read", count, "item(s):", name) // [!code ++]
+}

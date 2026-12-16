@@ -24,15 +24,15 @@ You can also bootstrap from a published module or an existing binary:
 
 ```bash
 go run github.com/fr1g/fgo/cmd/fgo@latest install
-# 任意已有 fgo 二进制
+# any existing fgo binary
 fgo install
 ```
 
 Options:
 
 ```bash
-fgo install --dir /path/to/bin   # 指定安装目录（不在 PATH 时同样自动配置）
-fgo install --no-path            # 只安装，不修改任何 shell 配置，打印手工配置命令
+fgo install --dir /path/to/bin   # specify install directory (also updates PATH when missing)
+fgo install --no-path            # install only, do not edit shell config, print manual commands
 ```
 
 `go install` itself does not modify PATH; if you use the manual method below, you need to configure PATH yourself, or run that binary once with `fgo install` after installation (which installs to `~/.fgo`).
@@ -251,10 +251,10 @@ Modes only affect translation-time checks and wrapper exports; they do not rewri
 The following commands assume `fgo` is installed globally; when using `go tool`, replace `fgo` with `go tool fgo`. `fgo run <task-name>` searches upward from the current directory for `fgo.json` and uses its directory as the working directory:
 
 ```bash
-fgo run --list    # 列出任务
-fgo run dev       # 运行 dev
-fgo run build     # 运行 build，默认生成 ./app
-fgo run test      # 运行 test
+fgo run --list    # list tasks
+fgo run dev       # run dev
+fgo run build     # run build; writes ./app by default
+fgo run test      # run test
 ```
 
 Without arguments, `fgo run` still runs the current package `.`; when the sole argument matches a task name in `fgo.json`, `fgo run <task-name>` runs that task. `fgo dev` is a top-level shorthand, but it only works when there are no extra arguments and it does not collide with a built-in command:
@@ -266,9 +266,9 @@ fgo dev
 `build` and `test` are built-in commands, and built-in commands take precedence over tasks with the same name:
 
 ```bash
-fgo build -o ./app .   # 内置 build，产物写到调用目录的 ./app
-fgo test ./...         # 内置 test，直接调用 go test
-fgo run build          # 执行 fgo.json 里的 build 任务
+fgo build -o ./app .   # built-in build; writes ./app to caller directory
+fgo test ./...         # built-in test; invokes go test directly
+fgo run build          # run the build task from fgo.json
 ```
 
 When the built-in `fgo build` is run without `-o`, the output lands in the mirror of the invoking directory inside `.gengo`; for everyday binary builds, prefer `fgo run build` or an explicit `-o`.

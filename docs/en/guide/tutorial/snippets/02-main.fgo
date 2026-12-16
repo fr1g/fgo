@@ -1,0 +1,16 @@
+package main
+
+import {
+    Format
+}
+
+function main() {
+    let message = "Hello, FGO!" // [!code --]
+    Format.PrintLine(message) // [!code --]
+    let name = Format.ReadLine("Enter your name: ") // [!code ++]
+    catch name as inputError { // [!code ++]
+        Format.PrintLine("Failed to read input: ", inputError) // [!code ++]
+        return // [!code ++]
+    } // [!code ++]
+    Format.PrintLine("Hello, " + name + "!") // [!code ++]
+}

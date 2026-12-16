@@ -7,7 +7,7 @@ The site already has a page, styles, interactivity, and file serving. The previo
 Before starting the server, print:
 
 ```text
-正在提供目录 web：http://localhost:8080/
+Serving directory web: http://localhost:8080/
 http://localhost:8080/index.html
 http://localhost:8080/app.js
 ```
@@ -16,7 +16,7 @@ Then the server continues waiting for requests. The two files in the `web` direc
 
 ## Change main.fgo to the Following
 
-<<< @/guide/tutorial/snippets/08-main.fgo
+<<< @/en/guide/tutorial/snippets/08-main.fgo
 
 There are two new parts.
 

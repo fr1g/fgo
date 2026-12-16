@@ -1,0 +1,50 @@
+package main
+
+import {
+    Format // [!code --]
+    Format, // [!code ++]
+    HTTP // [!code ++]
+}
+
+type SiteConfig struct {
+    Address: string
+    Directory: string
+}
+
+function defaultSiteConfig() returns (config: SiteConfig) {
+    config = SiteConfig{
+        Address: "localhost:8080",
+        Directory: "web",
+    }
+    return
+}
+
+function canServe(config: SiteConfig) returns (ready: bool) {
+    if config.Directory == "" {
+        ready = false
+    } else {
+        ready = true
+    }
+    return
+}
+
+function startupMessage(config: SiteConfig, ready: bool) returns (message: string) {
+    if ready {
+        message = "Serving directory " + config.Directory + ": http://" + config.Address + "/"
+    } else {
+        message = "Site directory is not set; the server will not start"
+    }
+    return
+}
+
+function main() {
+    let config = defaultSiteConfig()
+    let ready = canServe(config)
+    let message = startupMessage(config, ready)
+    Format.PrintLine(message)
+    if ready { // [!code ++]
+        catch HTTP.Listen(config.Address, HTTP.ServeFiles(HTTP.Directory(config.Directory))) as serveError { // [!code ++]
+            Format.PrintLine("Server stopped: ", serveError) // [!code ++]
+        } // [!code ++]
+    } // [!code ++]
+}

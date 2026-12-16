@@ -7,14 +7,14 @@ In the previous chapter, the browser only received one HTML file. This chapter d
 Have two files in the `web` directory: `index.html` and `app.js`. After the page loads:
 
 1. The browser loads Tailwind CSS from the CDN, and the page shows colors, spacing, and rounded corners based on the Tailwind class names in the HTML.
-2. The text below the button changes from "JavaScript 还没有运行。" to the click count.
+2. The text below the button changes from "JavaScript has not run yet." to the click count.
 3. Each click on the button increases the count in the text by one.
 
 ## Update the Homepage
 
 Change `web/index.html` to the following:
 
-<<< @/guide/tutorial/snippets/07-index.html
+<<< @/en/guide/tutorial/snippets/07-index.html
 
 Compared with the previous chapter, two scripts were added in `<head>`:
 
@@ -33,7 +33,7 @@ The Play CDN is suitable for learning and quick experiments; the browser generat
 
 Create `app.js` in the `web` directory:
 
-<<< ../../../../example/doc-startup/07-web-page/web/app.js
+<<< @/en/guide/tutorial/snippets/07-app.js
 
 The script does everything in the browser:
 
