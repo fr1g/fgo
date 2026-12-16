@@ -106,5 +106,3 @@ Temporarily change `Directory` in `defaultSiteConfig` to an empty string and run
 3. The whole process does not switch back to `wild` and does not mix raw Go code into `.fgo` files.
 
 The server can now send the page, but the page is still a single standalone HTML file. In the next chapter, we style the page with the Tailwind CSS Play CDN and add a browser script to see how they work together.
-
-[Previous: Check Before Starting](/en/guide/tutorial/05-check-config) · [Next: Styling and Interactivity for the Page](/en/guide/tutorial/07-web-page)

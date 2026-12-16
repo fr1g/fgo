@@ -260,7 +260,7 @@ Appendf = AppendFormatted
 Appendln = AppendLine
 ```
 
-保留：`fmt.Print`、`fmt.Append`、`fmt.FormatString` 等正式名。`fmt.Scan` 的原名本身也符合 formal 要求，并在表中以 `Scan = Scan` 显式登记，因此**「纯」**模式可以直接使用 `Format.Scan`。
+保留：`fmt.Print`、`fmt.Append`、`fmt.FormatString` 等正式名。`fmt.Scan` 的原名本身也符合 formal 要求，并在表中以 `Scan = Scan` 显式登记，因此 **「纯」** 模式可以直接使用 `Format.Scan`。
 
 注意：`Format.ReadLine` 是 FGO 内置的提示输入助手（由 wrapper 生成，不是 Go `fmt` 的成员），在三种用户模式下都可用，详见[方言规范](/spec/index)。
 

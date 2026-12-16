@@ -50,5 +50,3 @@ This shows the check is really working. After testing, change `Directory` back t
 3. The program still does not access the network and does not require the `web` directory to exist yet.
 
 The configuration check is in place. The next chapter creates the `web` directory, gives `net/http` FGO names, and actually turns the program into a static file server.
-
-[Previous: Describing Site Configuration](/en/guide/tutorial/04-site-config) · [Next: Connecting to HTTP](/en/guide/tutorial/06-http-server)

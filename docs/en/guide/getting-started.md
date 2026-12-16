@@ -224,7 +224,7 @@ Create `fgo.json` in the project root:
 
 - `wild` (default, also used when the file is missing): the current state, where FGO and Go features can be mixed.
 - `pure`: strict FGO mode; formal imports support `Package as Alias` and items must be separated by commas; rejects native Go imports, native import aliases, `func`/`chan`, and Go original package/member names; class methods accept only `this`; wrapper exports keep only symbols with explicit FGO naming rules; Go `@`...`` raw blocks only produce a translation-time warning and are still kept for compilation.
-- `learner`: keeps FGO fallback behavior, but lists issues you will encounter when writing Go as translation-time warnings (`let`/`catch`/`throws`/`while`/`predict`/`using`/`is`/`out`/`null`/`from`/`class`, template string interpolation conversion, `self` in classes, `??`/ternary lowering, automatic `nil`/`return` insertion, silent error capture, etc.).
+- `learner`: keeps FGO fallback behavior, but lists issues you will encounter when writing Go as translation-time warnings (`let`/`catch`/`throws`/`while`/`predict`/`using`/`is`/`out`/`null`/`from`/`class`, template string interpolation conversion, `self` in classes, `??`/ternary lowering, automatic error/`return` insertion, silent error capture, etc.).
 
 Invalid JSON, an unknown mode, or an invalid language value causes an error. `fgo init` automatically writes the default `wild` and `chs` configuration; the `level` field is accepted as an alias for `mode`. `userLanguage` can be `chs` (default) or `en` and controls generated apidoc UI and notices; Go documentation content itself is not translated.
 

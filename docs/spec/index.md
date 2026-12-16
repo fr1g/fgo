@@ -27,7 +27,7 @@
 | 模式 | 行为 |
 |---|---|
 | `wild` | 野路子模式（默认，现状）：FGO 与 Go 写法可混用；Go 原版包名/成员名、原生导入、raw block 等都按原行为处理，不产生模式警告。 |
-| `pure` | **「纯」**模式：严格要求使用 FGO 语法，不允许 Go 原生导入、原版 Go 命名等 Go 特性；itsmygo 只生成带明确 FGO 命名规则的包装导出。 |
+| `pure` | **「纯」** 模式：严格要求使用 FGO 语法，不允许 Go 原生导入、原版 Go 命名等 Go 特性；itsmygo 只生成带明确 FGO 命名规则的包装导出。 |
 | `learner` | Go 学习者过渡模式：保留 FGO 兜底行为，但把使用 Go 时需要注意/会遇到的问题在翻译期作为警告列出，不影响构建和运行。 |
 
 ### `pure` 模式限制
@@ -36,7 +36,7 @@
 - 要求 FGO 长关键字 `function` / `channel`；出现 Go 的 `func` / `chan` 会报错。
 - 拒绝 Go 原版包名限定符（如 `fmt`，必须使用 FGO 包名 `Format` 或显式 FGO 别名）和 Go 原版成员名（如 `Format.Println`、`fmt.Println`，必须使用 `Format.PrintLine` 等 FGO 正式名）。
 - class 方法内只允许用 `this` 指代当前对象，不能写 `self`；方法普通代码和模板字符串插值中的 `self` 都会被拒绝。`wild`/`learner` 同时接受 `this` 与 `self`，其中 `learner` 使用 `self` 会警告。
-- 包装包只导出有明确 itsmygo FGO 命名规则的符号；没有 FGO 命名规则的原版 Go 名包装导出（如 `Format.Print`、`Format.Stringer` 等）不会生成，也不能在**「纯」**模式的 FGO 代码中使用。
+- 包装包只导出有明确 itsmygo FGO 命名规则的符号；没有 FGO 命名规则的原版 Go 名包装导出（如 `Format.Print`、`Format.Stringer` 等）不会生成，也不能在 **「纯」** 模式的 FGO 代码中使用。
 - 遇到 `@`...`` Go 原生块时**仅在翻译期产生警告**，不会被拒绝；原样块仍会被保留并参与编译，警告通过 `fgo: warning:` 输出。
 - 其余 FGO 语法（`let`、`catch`、`throws`、模板字符串、`??`、三元表达式等）仍可用。
 
@@ -55,7 +55,7 @@
 - class 方法内用 `self` 指代当前对象（`pure` 只接受 `this`）；
 - 模板字符串插值需要显式转换（FGO 使用 fmt 转换）；
 - `??` 与三元表达式会被降级为 if 语句；
-- `throws` 自动补 `nil`、自动补裸 `return`、单变量赋值静默捕获 error 等兜底行为。
+- `throws` 自动补命名 error（未命名 error 时补 `nil`）、自动补裸 `return`、单变量赋值静默捕获 error 等兜底行为。
 
 所有模式警告格式为 `文件:行:列: learner mode: ...`（或 `pure mode: ...`），由 fgo CLI 以 `fgo: warning:` 输出到 stderr。
 
@@ -536,7 +536,7 @@ func notify() void {
 - `throws` 表示函数还会返回一个 `error`，该 error 自动追加到返回值列表最后。
 - `void` 表示没有普通返回值。
 - 没有普通返回值时，`returns` 关键字可以省略。
-- 函数体仍然使用 Go 的 `return`；`throws` 只改变签名，`return` 的自动补 `nil` 与 `return from` 透传规范见 5.3。
+- 函数体仍然使用 Go 的 `return`；`throws` 只改变签名，`return` 的自动补 error 与 `return from` 透传规范见 5.3。
 
 生成示例：
 
@@ -575,11 +575,11 @@ func notify() void {
 - `void`、`throws`、`returns` 在返回值位置是上下文关键字。若要在返回值位置使用同名类型，请加括号，例如 `returns (void)`。
 - `catch` 适用于返回 `(value, error)` 的函数；只返回 error 的函数请直接使用普通 `if`。
 
-### 5.3 返回语句规范化：自动补 `nil` 与 `return from`
+### 5.3 返回语句规范化：自动补 error 与 `return from`
 
 FGO 对 FGO 返回值声明函数中的 `return` 做统一规范化：
 
-- **省略 error**：在 `throws` / `throwable` 函数中，`return` 只给出普通返回值时会自动补 `, nil`。例如 `return value` 生成 `return value, nil`，`return a, b` 生成 `return a, b, nil`。转译期只改写该 `return` 语句，不改变其它语句和签名。
+- **省略 error**：在 `throws` / `throwable` 函数中，`return` 只给出普通返回值时会自动补末尾 error。若 error 有名字（如 `throws err`），补该命名结果：`return value` 生成 `return value, err`，`return a, b` 生成 `return a, b, err`；若 error 未命名，则补 `nil`。命名 error 若从未赋值，其值自然是 `nil`。转译期只改写该 `return` 语句，不改变其它语句和签名。
 - **显式 error**：返回 error 时写出完整值列表，例如 `return value, err` 或 `return value, null`；转译期不改写。
 - **多返回值透传**：所有多返回值透传统一必须使用 `return from <表达式>`，例如 `return from Text.ToInteger(text)`。转译期去掉 `from`，生成 `return Text.ToInteger(text)`，不会补 `, nil`，返回值数量和类型由 Go 编译器检查。
 
@@ -607,7 +607,7 @@ func parse(text string) (value int, err error) {
     if parseErr != nil {
         return 0, parseErr
     }
-    return parsed, nil
+    return parsed, err
 }
 
 func passthrough(text string) (int, error) {
@@ -618,7 +618,7 @@ func passthrough(text string) (int, error) {
 规则：
 
 - `return from` 适用于所有 FGO 函数，不限于 `throws` 函数；`return from` 后必须有表达式，空表达式会报错。
-- `throws` 函数的普通 `return` 只能给出普通返回值（数量为 N，自动补 `nil`），或显式给出 N+1 个值（最后一个为 error）；其他数量会在转译期报错并提示使用 `return from`。只返回 error 的函数（N=0）只能给出一个 error 表达式、裸 `return` 或 `return from`。
+- `throws` 函数的普通 `return` 只能给出普通返回值（数量为 N，自动补命名 error 或 `nil`），或显式给出 N+1 个值（最后一个为 error）；其他数量会在转译期报错并提示使用 `return from`。只返回 error 的函数（N=0）只能给出一个 error 表达式、裸 `return` 或 `return from`。
 - 非 `throws` 的 FGO 多返回值函数不允许用单个表达式隐式透传多个结果；这种写法会在转译期报错并要求使用 `return from`。显式列出普通返回值仍然允许。
 - 裸 `return`、只返回 error 的函数（`throws` 且没有普通返回值）和普通 Go 函数的 `return` 保持不变。
 - 嵌套函数/函数字面量按各自声明独立处理；转译保持原行号不变。
@@ -935,7 +935,7 @@ package main
 - 三元表达式只支持独立单行的单变量或简单选择器赋值：带显式类型的 `var` 声明（`var string a = cond ? b : c` / `var a: string = cond ? b : c`），或已声明变量赋值（`a = cond ? b : c` / `obj.field = cond ? b : c`，后者使用 `___temp_variable_pick_teritary_序号` 临时变量）；不支持 `const`、嵌套三元、索引/调用接收者等其他左值和其他表达式位置。
 - 接口方法签名中的 `returns` 暂不支持。
 - `returns` 的类型列表中，部分命名、部分未命名会由 FGO 预处理报错；全部命名的列表会自动补 `_ error`。
-- 所有多返回值 `return` 透传统一要求 `return from <表达式>`；普通 `return` 只用于普通返回值（`throws` 可自动补 `nil`）或显式 error 返回。
+- 所有多返回值 `return` 透传统一要求 `return from <表达式>`；普通 `return` 只用于普通返回值（`throws` 自动补命名 error 或 `nil`）或显式 error 返回。
 - 静默失败只覆盖可确认返回 `(T, error)` 的单变量赋值/`let` 声明；不能修正第一返回值与目标变量的类型不匹配，也不处理多变量赋值或表达式语句。
 - 模板字符串支持 `${变量}` 和引用的变量全部已声明的简单表达式；复杂表达式使用 `___temp_string_insert_placement_序号` 临时变量。空 `${}`、未声明变量、带空格的 `${ name }`、纯字面量（如 `${1}`）和函数字面量会原样保留；不支持模板内反斜杠转义反引号。
 - 单返回值不写括号时，`void`/`throws` 作为普通类型名需要加括号。

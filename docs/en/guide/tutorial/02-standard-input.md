@@ -113,5 +113,3 @@ Read 1 item(s): Ada
 This code still runs in **pure** mode and does not use native imports. It lays out the process of "prepare a variable first, then pass its address to Scan" directly, while `ReadLine` bundles the prompt, read, and error into one helper. This extension is optional: just restore the main version of `main.fgo` before continuing to the next chapter; the later configuration and server chapters do not depend on this branch.
 
 Now `main` is responsible for reading the name, generating the greeting, and printing all at once. In the next chapter, we split "generating the greeting" into a separate function so that `main` only gets the name and prints the result.
-
-[Previous: Your First Program](/en/guide/tutorial/01-hello-world) · [Next: Giving the Greeting to a Function](/en/guide/tutorial/03-functions)

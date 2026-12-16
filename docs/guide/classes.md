@@ -81,7 +81,7 @@ var _ Greeter = (*Saber)(nil)
   ```fgo
   class Saber servantof Go realize Hero, Spirit { ... }
   ```
-- 方法默认生成指针 receiver。**「纯」**模式生成名为 `this` 的 receiver；`wild`/`learner` 生成 `self`，并把源码里的 `this` 归一化为 `self`。上面的生成结果以**「纯」**模式为例。
+- 方法默认生成指针 receiver。 **「纯」** 模式生成名为 `this` 的 receiver；`wild`/`learner` 生成 `self`，并把源码里的 `this` 归一化为 `self`。上面的生成结果以 **「纯」** 模式为例。
 - 构造函数名为 `New<ClassName>`，参数是递归展开后的字段。
 - 同文件内可以递归解析基类字段和 `commandspell` 方法路径。
 - 跨文件/未知基类时，构造函数接收一个 `base Base` 参数，`commandspell` 只指向直接基类。

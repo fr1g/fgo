@@ -213,7 +213,7 @@ A named error is an ordinary Go named result and does not automatically pass thr
 
 FGO return statement normalization rules:
 
-- `return value` automatically appends `, nil` in a `throws` function.
+- `return value` automatically appends `, err` in a `throws err` function; it appends `, nil` when the error result is unnamed.
 - `return value, err` explicitly returns the error.
 - All multi-value passthrough must be written as `return from <expression>`, e.g. `return from Text.ToInteger(text)`; a plain `return` does not perform implicit passthrough.
 

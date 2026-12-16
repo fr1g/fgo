@@ -46,5 +46,3 @@ If there is an extra space in the output, check whether you split the text after
 3. The program does not open a network port yet; it just prints the configuration.
 
 The configuration can be written out, and it can also be written incorrectly. In the next chapter, before starting anything, we first check whether the directory is set.
-
-[Previous: Giving the Greeting to a Function](/en/guide/tutorial/03-functions) · [Next: Check Before Starting](/en/guide/tutorial/05-check-config)

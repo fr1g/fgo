@@ -220,9 +220,9 @@ function parse(text: string) returns (value: int) throws err {
 
 - `throws` appends an error result.
 - `throws err` names the error.
-- In functions using `throws` / `throwable`, a `return` that omits the trailing error value automatically gets `nil` appended: `return value` generates `return value, nil`, and `return a, b` generates `return a, b, nil`; translation only rewrites that `return` statement.
+- In functions using `throws` / `throwable`, a `return` that omits the trailing error value automatically appends the error result: with a named error such as `throws err`, `return value` generates `return value, err` and `return a, b` generates `return a, b, err`; with an unnamed error, `nil` is appended. A named error that is never assigned is naturally `nil`. Translation only rewrites that `return` statement.
 - When returning an error explicitly, write the complete return list, such as `return value, err` or `return value, null`; `return` statements that already include an error and bare `return` are left unchanged.
-- All multi-return forwarding must be written as `return from <expression>`, for example `return from Text.ToInteger(text)`; translation removes `from` and does not automatically append `nil`. A plain `return` does not perform implicit forwarding.
+- All multi-return forwarding must be written as `return from <expression>`, for example `return from Text.ToInteger(text)`; translation removes `from` and does not automatically append an error value. A plain `return` does not perform implicit forwarding.
 - `void` means no result.
 - When ordinary return values are unnamed while the error is named, results are generated in order as `___anonymous_return_value_1`, `___anonymous_return_value_2`, etc.; for example, `returns (string) throws ex` generates `(___anonymous_return_value_1 string, ex error)`.
 ::: warning

@@ -4,7 +4,7 @@
 
 ## 本章目标
 
-创建一个名为 `fgo-site` 的**「纯」**模式项目，读懂最小的 FGO 程序，并看到它打印：
+创建一个名为 `fgo-site` 的 **「纯」** 模式项目，读懂最小的 FGO 程序，并看到它打印：
 
 ```text
 Hello, FGO!
@@ -33,7 +33,7 @@ cd fgo-site
 }
 ```
 
-模式在每次运行项目时读取。之后如果写入了**「纯」**模式不接受的内容，`fgo` 会在翻译阶段指出文件和位置，而不会先构建再让你猜哪里出了问题。
+模式在每次运行项目时读取。之后如果写入了 **「纯」** 模式不接受的内容，`fgo` 会在翻译阶段指出文件和位置，而不会先构建再让你猜哪里出了问题。
 
 ## 写出完整的 main.fgo
 
@@ -44,8 +44,8 @@ cd fgo-site
 从上到下看一遍：
 
 1. `package main` 表示这是一个可执行程序，不供其他包导入。
-2. `import { Format }` 是 FGO 的正式导入写法。`Format` 是这个项目的标准库对照表中 `fmt` 的 FGO 包名。**「纯」**模式不接受 `import "fmt"` 这样的 Go 原生导入。
-3. `function main()` 是程序入口。**「纯」**模式要求写完整的 `function`，不能缩写为 `func`。
+2. `import { Format }` 是 FGO 的正式导入写法。`Format` 是这个项目的标准库对照表中 `fmt` 的 FGO 包名。 **「纯」** 模式不接受 `import "fmt"` 这样的 Go 原生导入。
+3. `function main()` 是程序入口。 **「纯」** 模式要求写完整的 `function`，不能缩写为 `func`。
 4. `let message = "Hello, FGO!"` 声明一个变量，类型由右边的字符串推断出来。这里的 `let` 是 FGO 语法。
 5. `Format.PrintLine(message)` 把变量内容打印到终端并换行。它对应 Go 里 `fmt.Println` 的作用，但在源码里只使用 FGO 的包名和成员名。
 
@@ -78,5 +78,3 @@ Hello, FGO!
 3. 终端最后一行是 `Hello, FGO!`。
 
 问候只是一行固定文字。下一章让程序先问问你的名字，再把它放进问候里。
-
-[下一章：从标准输入读取名字](/guide/tutorial/02-standard-input)

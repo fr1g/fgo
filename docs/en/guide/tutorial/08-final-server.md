@@ -1,4 +1,4 @@
-# Chapter 8: Finalizing the Program
+# Chapter 8: Milestone: HTTP Server
 
 The site already has a page, styles, interactivity, and file serving. The previous chapter only changed the `web` directory; this chapter returns to `main.fgo`: at startup it not only prints the site root address but also lists the access paths of the two local files, making it easy to confirm what to open. We will use a string slice to store the filenames and a loop to print them one by one.
 
@@ -94,5 +94,3 @@ This server has only static files and one fixed port, which is enough to practic
 4. Continue with [Basic Syntax](/en/guide/syntax) and [Type System](/en/guide/types) to rewrite the configuration and file list in a structure that suits you better.
 
 From printing a line of greeting to delivering HTML, JavaScript, and styles loaded from the Tailwind Play CDN to the browser, you have used the same mode and the same growing program throughout. Get each step running first, then let the next step solve one more problem; that is the rhythm this tutorial series wants to leave you with.
-
-[Previous: Styling and Interactivity for the Page](/en/guide/tutorial/07-web-page) · [Back to Tutorial Guide](/en/guide/tutorial/)

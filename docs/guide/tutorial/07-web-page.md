@@ -78,5 +78,3 @@ curl -I http://localhost:8080/style.css
 4. 服务器按请求路径在 `web` 目录里查找文件，教程中没有创建的文件（包括 `style.css`）得到 404。
 
 站点已经能完整显示和工作。最后一章整理启动时的输出，把两个文件登记到程序里，并用一个循环打印它们的访问路径。
-
-[上一章：接入 HTTP](/guide/tutorial/06-http-server) · [下一章：收束最终程序](/guide/tutorial/08-final-server)

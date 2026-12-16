@@ -224,7 +224,7 @@ go tool fgo run .
 
 - `wild`（默认，缺失文件时也是它）：现状，FGO 与 Go 特性可混用。
 - `pure`：严格 FGO 模式；正式导入支持 `Package as Alias` 且项间必须用逗号分隔；拒绝 Go 原生导入、原生导入别名、`func`/`chan`、Go 原版包名/成员名；class 方法内只接受 `this`；包装导出只保留有明确 FGO 命名规则的符号；遇到 Go `@`...`` 原样块仅在翻译期警告并继续保留编译。
-- `learner`：保留 FGO 兜底行为，但在翻译期用警告列出使用 Go 时会遇到的问题（`let`/`catch`/`throws`/`while`/`predict`/`using`/`is`/`out`/`null`/`from`/`class`、模板字符串插值转换、class 中的 `self`、`??`/三元降级、自动补 `nil`/`return`、静默捕获 error 等）。
+- `learner`：保留 FGO 兜底行为，但在翻译期用警告列出使用 Go 时会遇到的问题（`let`/`catch`/`throws`/`while`/`predict`/`using`/`is`/`out`/`null`/`from`/`class`、模板字符串插值转换、class 中的 `self`、`??`/三元降级、自动补 error/`return`、静默捕获 error 等）。
 
 非法 JSON、未知模式或非法语言值会报错。`fgo init` 自动写入默认 `wild` 和 `chs` 配置；兼容 `level` 字段作为 `mode` 的别名。`userLanguage` 可选 `chs`（默认）或 `en`，控制生成的 apidoc 界面及提示文字，Go 文档内容本身不翻译。
 
@@ -244,7 +244,7 @@ go tool fgo run .
 
 `fgo init` 会把初始化时解析到的全局默认值写入新项目；没有全局默认时使用 `wild` 和 `chs`。需要严格 FGO 写法或 Go 对照提示时，直接编辑项目根的 `fgo.json`：把 `mode` 改成 `pure` 或 `learner`，保存后重新执行 `fgo run .` 即可，不需要重新生成项目。
 
-模式只影响转译时的检查和包装导出，不会改写你的 `.fgo` 源码。切换后如果原有代码不满足新模式，`fgo` 会指出文件和位置；改完再运行。想从一个空项目按**「纯」**模式完整走一遍，可以看[实践教程](/guide/tutorial/)。
+模式只影响转译时的检查和包装导出，不会改写你的 `.fgo` 源码。切换后如果原有代码不满足新模式，`fgo` 会指出文件和位置；改完再运行。想从一个空项目按 **「纯」** 模式完整走一遍，可以看[实践教程](/guide/tutorial/)。
 
 ## 任务脚本
 

@@ -213,7 +213,7 @@ function parse(text: string) returns (value: int) throws err {
 
 FGO 返回语句的规范化规则：
 
-- `return value` 在 `throws` 函数中会自动补 `, nil`。
+- `return value` 在 `throws err` 函数中会自动补 `, err`；未命名 error 时补 `, nil`。
 - `return value, err` 显式返回 error。
 - 所有多返回值透传必须写 `return from <表达式>`，例如 `return from Text.ToInteger(text)`；普通 `return` 不做隐式透传。
 

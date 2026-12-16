@@ -60,7 +60,15 @@ const zhThemeConfig = {
             { text: '5. 启动前先判断', link: '/guide/tutorial/05-check-config' },
             { text: '6. 接入 HTTP', link: '/guide/tutorial/06-http-server' },
             { text: '7. 让页面有样式和交互', link: '/guide/tutorial/07-web-page' },
-            { text: '8. 收束最终程序', link: '/guide/tutorial/08-final-server' }
+            { text: '8. 阶段性成果：HTTP服务器', link: '/guide/tutorial/08-final-server' },
+            { text: '9. 错误处理', link: '/guide/tutorial/09-errors' },
+            { text: '10. panic 处理', link: '/guide/tutorial/10-panic' },
+            { text: '11. class 与 type', link: '/guide/tutorial/11-class-type' },
+            { text: '12. async、dispatch、callback', link: '/guide/tutorial/12-async' },
+            { text: '13. 处理流', link: '/guide/tutorial/13-streams' },
+            { text: '14. 阶段性成果：网络应用聊天室', link: '/guide/tutorial/14-chat-room' },
+            { text: '15. Web 应用：REST 与 WebSocket', link: '/guide/tutorial/15-web-chat' },
+            { text: '结语：然后呢？', link: '/guide/tutorial/final' }
           ]
         },
         { text: '示例', link: '/guide/examples' },
@@ -124,7 +132,15 @@ const enThemeConfig = {
             { text: '5. Checking Before Starting', link: '/en/guide/tutorial/05-check-config' },
             { text: '6. Connecting to HTTP', link: '/en/guide/tutorial/06-http-server' },
             { text: '7. Styling and Interactivity', link: '/en/guide/tutorial/07-web-page' },
-            { text: '8. Finalizing the Program', link: '/en/guide/tutorial/08-final-server' }
+            { text: '8. Milestone: HTTP Server', link: '/en/guide/tutorial/08-final-server' },
+            { text: '9. Error Handling', link: '/en/guide/tutorial/09-errors' },
+            { text: '10. Panic Handling', link: '/en/guide/tutorial/10-panic' },
+            { text: '11. class and type', link: '/en/guide/tutorial/11-class-type' },
+            { text: '12. async, dispatch, callback', link: '/en/guide/tutorial/12-async' },
+            { text: '13. Handling Streams', link: '/en/guide/tutorial/13-streams' },
+            { text: '14. Milestone: Network Chat Application', link: '/en/guide/tutorial/14-chat-room' },
+            { text: '15. Web App: REST and WebSocket', link: '/en/guide/tutorial/15-web-chat' },
+            { text: 'Afterword: What Now?', link: '/en/guide/tutorial/final' }
           ]
         },
         { text: 'Examples', link: '/en/guide/examples' },

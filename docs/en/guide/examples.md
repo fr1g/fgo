@@ -132,4 +132,35 @@ You can also use a globally installed `fgo run .`. The styles for chapters 7 and
 
 `02-standard-input-scan/` is the extended FGO project for chapter 2 using `Format.Scan` + `out`; `02-standard-input-scan-go/` is a plain Go counterpart of the same process, run with `go run .`.
 
+The complete project for Part 2 (Chapters 9 through 14) is at `example/chat-room/`: a local-network command-line chat room with invite-code joining, multi-client broadcast, and UTF-8 text:
+
+```bash
+cd example/chat-room
+go tool fgo run . -- serve 9000 secret
+```
+
+Open another terminal and join:
+
+```bash
+go tool fgo run . -- join 127.0.0.1:9000 secret alice
+```
+
+The project uses **pure** mode; the required standard library members are declared through `.fgo/itsmygo/`. See [Chapter 14](/en/guide/tutorial/14-chat-room) for the full walkthrough.
+
+Chapter 15 extends the chat room into a web app made of a backend and a web server, located at `example/chat-web/`. With a globally installed `fgo`, start both subprojects directly from that directory:
+
+```bash
+# Terminal 1: REST + WebSocket backend
+cd example/chat-web
+fgo run ./backend -- 9000 secret
+
+# Terminal 2: static web server
+cd example/chat-web
+fgo run ./web -- 8080
+```
+
+`fgo run ./backend` and `fgo run ./web` recognize each target's own `go.mod` / `fgo.json` project root and run in that directory; you can also enter each subdirectory and use `go tool fgo run . -- ...`.
+
+Open `http://localhost:8080/` in a browser, enter the backend address (for example `127.0.0.1:9000`), invite code `secret`, a name, and a room, then log in and join. If the backend runs on another machine, enter that machine's IP and port, or open `http://localhost:8080/?server=192.168.1.20:9000` to prefill it; a successful login remembers the address. See [Chapter 15](/en/guide/tutorial/15-web-chat) for the full walkthrough.
+
 Each example project includes a corresponding `.gitignore`: it ignores `.gengo/`, `/app`, and `.fgo/*`, and keeps `.fgo/itsmygo/`; the root `fgo.json` is not affected.

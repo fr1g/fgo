@@ -78,5 +78,3 @@ Your project should now be able to do these three things:
 3. The last line in the terminal is `Hello, FGO!`.
 
 The greeting is just one fixed line of text. In the next chapter, the program first asks for your name and then puts it into the greeting.
-
-[Next: Reading a Name from Standard Input](/en/guide/tutorial/02-standard-input)

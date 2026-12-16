@@ -78,5 +78,3 @@ Next, disable loading the script, for example by temporarily renaming `app.js` t
 4. The server looks up files in the `web` directory by request path; files not created in the tutorial, including `style.css`, get a 404.
 
 The site can now display and work completely. The final chapter tidies up the startup output, registers the two files in the program, and prints their access paths with a loop.
-
-[Previous: Connecting to HTTP](/en/guide/tutorial/06-http-server) · [Next: Finalizing the Program](/en/guide/tutorial/08-final-server)

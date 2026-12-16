@@ -282,7 +282,7 @@ function parse(text: string) returns (value: int) throws err {
 - `returns (value: int)` generates the Go named result `value int`.
 - `throws err` appends `err error` at the end.
 - A named error is still just a normal Go named result; it does not automatically propagate errors from internal calls.
-- In a `throws` function, a `return` missing the error automatically fills in `nil`; all multi-return forwarding must uniformly use `return from <expression>`.
+- In a `throws` function, a `return` missing the error automatically fills in the named error (or `nil` when the error is unnamed); all multi-return forwarding must uniformly use `return from <expression>`.
 
 ## 9. Current Limitations
 

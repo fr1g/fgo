@@ -55,7 +55,7 @@ The `fgo.json` file at the project root configures the user behavior level using
 - using `self` to refer to the current object inside class methods (`pure` only accepts `this`);
 - template string interpolation requires explicit conversion (FGO uses fmt conversion);
 - `??` and ternary expressions are lowered to `if` statements;
-- fallback behaviors such as `throws` automatically adding `nil`, automatically adding a bare `return`, and single-variable assignment silently capturing error.
+- fallback behaviors such as `throws` automatically returning the named error (or `nil` when unnamed), automatically adding a bare `return`, and single-variable assignment silently capturing error.
 
 All mode warnings have the format `file:line:column: learner mode: ...` (or `pure mode: ...`) and are output to stderr by the fgo CLI as `fgo: warning:`.
 
@@ -536,7 +536,7 @@ func notify() void {
 - `throws` indicates that the function also returns an `error`, which is automatically appended to the end of the return value list.
 - `void` indicates no ordinary return value.
 - When there is no ordinary return value, the `returns` keyword can be omitted.
-- Function bodies still use Go's `return`; `throws` only changes the signature. Rules for automatically adding `nil` to `return` and for `return from` passthrough are described in 5.3.
+- Function bodies still use Go's `return`; `throws` only changes the signature. Rules for automatically adding the error result to `return` and for `return from` passthrough are described in 5.3.
 
 Generation examples:
 
@@ -575,11 +575,11 @@ Generation examples:
 - `void`, `throws`, and `returns` are contextual keywords in return value positions. To use a type with the same name in a return value position, add parentheses, for example `returns (void)`.
 - `catch` applies to functions returning `(value, error)`; for functions returning only error, use ordinary `if` directly.
 
-### 5.3 Return Statement Normalization: Automatic `nil` and `return from`
+### 5.3 Return Statement Normalization: Automatic Error Returns and `return from`
 
 FGO uniformly normalizes `return` inside functions with FGO return value declarations:
 
-- **Omitting error**: in a `throws` / `throwable` function, a `return` that only gives ordinary return values automatically adds `, nil`. For example, `return value` generates `return value, nil`, and `return a, b` generates `return a, b, nil`. Transpilation only rewrites that `return` statement and does not change other statements or the signature.
+- **Omitting error**: in a `throws` / `throwable` function, a `return` that only gives ordinary return values automatically appends the trailing error. With a named error such as `throws err`, it appends that named result: `return value` generates `return value, err` and `return a, b` generates `return a, b, err`; with an unnamed error it appends `nil`. A named error that is never assigned is naturally `nil`. Transpilation only rewrites that `return` statement and does not change other statements or the signature.
 - **Explicit error**: when returning an error, write the full value list, for example `return value, err` or `return value, null`; transpilation does not rewrite it.
 - **Multi-return passthrough**: all multi-return passthrough must use `return from <expression>`, for example `return from Text.ToInteger(text)`. Transpilation strips `from` and generates `return Text.ToInteger(text)` without adding `, nil`; the number and types of return values are checked by the Go compiler.
 
@@ -607,7 +607,7 @@ func parse(text string) (value int, err error) {
     if parseErr != nil {
         return 0, parseErr
     }
-    return parsed, nil
+    return parsed, err
 }
 
 func passthrough(text string) (int, error) {
@@ -618,7 +618,7 @@ func passthrough(text string) (int, error) {
 Rules:
 
 - `return from` applies to all FGO functions, not only `throws` functions; an expression must follow `return from`, and an empty expression reports an error.
-- An ordinary `return` in a `throws` function may only give ordinary return values (N values, with `nil` added automatically), or explicitly give N+1 values (the last being error); any other count reports a transpile-time error suggesting `return from`. Functions returning only error (N=0) can only give one error expression, a bare `return`, or `return from`.
+- An ordinary `return` in a `throws` function may only give ordinary return values (N values, with the named error or `nil` added automatically), or explicitly give N+1 values (the last being error); any other count reports a transpile-time error suggesting `return from`. Functions returning only error (N=0) can only give one error expression, a bare `return`, or `return from`.
 - Non-`throws` FGO multi-return functions do not allow implicitly passing through multiple results with a single expression; this form reports a transpile-time error requiring `return from`. Explicitly listing ordinary return values is still allowed.
 - Bare `return`, `return` in functions returning only error (`throws` with no ordinary return value), and `return` in ordinary Go functions remain unchanged.
 - Nested functions/function literals are handled independently according to their own declarations; transpilation preserves original line numbers.
@@ -935,7 +935,7 @@ It has been confirmed that the `// Code generated` and `//line` headers in gener
 - Ternary expressions only support standalone single-line single-variable or simple selector assignment: `var` declarations with an explicit type (`var string a = cond ? b : c` / `var a: string = cond ? b : c`), or assignment to an already declared variable (`a = cond ? b : c` / `obj.field = cond ? b : c`, the latter using a `___temp_variable_pick_teritary_<index>` temporary variable); `const`, nested ternaries, other lvalues such as index/call receivers, and other expression positions are not supported.
 - `returns` in interface method signatures is currently not supported.
 - In `returns` type lists, partial naming that mixes named and unnamed values reports an FGO preprocessing error; fully named lists automatically get `_ error` appended.
-- All multi-return `return` passthrough uniformly requires `return from <expression>`; ordinary `return` is only used for ordinary return values (`throws` may add `nil` automatically) or explicit error returns.
+- All multi-return `return` passthrough uniformly requires `return from <expression>`; ordinary `return` is only used for ordinary return values (`throws` automatically adds the named error or `nil`) or explicit error returns.
 - Silent failure only covers single-variable assignments/`let` declarations confirmed to return `(T, error)`; it cannot fix type mismatches between the first return value and the target variable, and does not handle multi-variable assignments or expression statements.
 - Template strings support `${variable}` and simple expressions whose referenced variables are all declared; complex expressions use `___temp_string_insert_placement_<index>` temporary variables. Empty `${}`, undeclared variables, `${ name }` with spaces, pure literals (such as `${1}`), and function literals are kept as-is; escaping backticks with backslashes inside templates is not supported.
 - When a single return value is written without parentheses, `void`/`throws` used as ordinary type names need parentheses.

@@ -50,5 +50,3 @@ fgo run .
 3. 程序现在仍然不会访问网络，也没有要求 `web` 目录已经存在。
 
 配置判断已经就位。下一章创建 `web` 目录，给 `net/http` 补上 FGO 名称，并真正把程序变成一个静态文件服务器。
-
-[上一章：描述站点配置](/guide/tutorial/04-site-config) · [下一章：接入 HTTP](/guide/tutorial/06-http-server)

@@ -120,6 +120,33 @@ type Pair struct {
 
 旧 `Name string` 字段写法报错。
 
+## 指针类型
+
+`*T` 表示“指向 `T` 类型值的指针”。`var room: Room` 保存一个房间值本身；`var roomPointer: *Room = &room` 保存房间所在的内存地址。`&room` 是取地址，读作“room 的指针”。
+
+```fgo
+type Counter struct {
+    Value: int
+}
+
+function bump(counter: *Counter) {
+    counter.Value = counter.Value + 1
+}
+
+function main() {
+    let counter = Counter{Value: 0}
+    bump(&counter)
+    let pointer = &counter
+    pointer.Value = pointer.Value + 1
+}
+```
+
+- `bump` 的参数类型是 `*Counter`，调用时传 `&counter`；函数内部通过指针修改原来的 `counter`，而不是修改一份副本。
+- `pointer.Value` 会自动解引用到 `counter.Value`，不需要额外写解引用符号。
+- 传递 `Counter` 值而不是 `*Counter` 时，函数拿到的是结构体副本；修改字段不会影响调用方。
+- 指针变量可以是 `null`；使用前要确保它指向有效对象。Go 也把指针类型用于 receiver 和库返回值，例如 `function (room: *Room) ...`、`BufferIO.NewScanner` 返回的 `*BufferIO.Scanner` 以及 `*HTTP.Request`。
+- 方法使用指针 receiver（如 `function (room: *Room)`）时，方法内的改动会作用在原对象上；`class` 生成的方法默认也是指针 receiver。
+
 ## 接口方法
 
 ```fgo

@@ -75,6 +75,29 @@ go tool fgo run .
 
 这些项目不需要全局安装 fgo。第 7、8 章的样式通过 Tailwind CSS Play CDN 加载，预览时需要网络。
 
+教程第二部分的完整项目位于 [example/chat-room](example/chat-room/README.md)，是一个支持邀请码和 UTF-8 的内网命令行聊天室：
+
+```bash
+cd example/chat-room
+go tool fgo run . -- serve 9000 secret
+```
+
+另开一个终端运行 `go tool fgo run . -- join 127.0.0.1:9000 secret alice` 即可加入。
+
+教程第 15 章的 Web 应用位于 [example/chat-web](example/chat-web/README.md)，包含 REST API + WebSocket 后端和静态 Web 服务器。安装全局 `fgo` 后可以直接在 `example/chat-web` 启动：
+
+```bash
+# 终端 1：后端
+cd example/chat-web
+fgo run ./backend -- 9000 secret
+
+# 终端 2：Web 服务器
+cd example/chat-web
+fgo run ./web -- 8080
+```
+
+浏览器打开 `http://localhost:8080/`，使用邀请码 `secret` 登录并加入房间。
+
 `fgo init` 会创建：
 
 ```text
@@ -142,7 +165,7 @@ Hello, FGO!
 | 模式 | 行为 |
 |---|---|
 | `wild` | 野路子模式（默认，现状）：FGO 与 Go 写法可混用；Go 原版包名/成员名、原生导入、raw block 等都按原行为处理，不产生模式警告。 |
-| `pure` | **「纯」**模式：严格要求使用 FGO 语法，不允许 Go 原生导入、原版 Go 命名等 Go 特性；itsmygo 只生成带明确 FGO 命名规则的包装导出。 |
+| `pure` | **「纯」** 模式：严格要求使用 FGO 语法，不允许 Go 原生导入、原版 Go 命名等 Go 特性；itsmygo 只生成带明确 FGO 命名规则的包装导出。 |
 | `learner` | Go 学习者过渡模式：保留 FGO 兜底行为，但把使用 Go 时需要注意/会遇到的问题在翻译期作为警告列出，不影响构建和运行。 |
 
 ### `pure` 模式限制
@@ -151,7 +174,7 @@ Hello, FGO!
 - 要求 FGO 长关键字 `function` / `channel`；出现 Go 的 `func` / `chan` 会报错。
 - 拒绝 Go 原版包名限定符（如 `fmt`，必须使用 FGO 包名 `Format` 或显式 FGO 别名）和 Go 原版成员名（如 `Format.Println`、`fmt.Println`，必须使用 `Format.PrintLine` 等 FGO 正式名）。
 - class 方法内只允许用 `this` 指代当前对象，普通代码和模板字符串中的 `self` 都会被拒绝；`wild`/`learner` 两者都可用，`learner` 使用 `self` 会警告。
-- 包装包只导出有明确 itsmygo FGO 命名规则的符号；没有 FGO 命名规则的原版 Go 名包装导出（如 `Format.Print`、`Format.Stringer` 等）不会生成，也不能在**「纯」**模式的 FGO 代码中使用。
+- 包装包只导出有明确 itsmygo FGO 命名规则的符号；没有 FGO 命名规则的原版 Go 名包装导出（如 `Format.Print`、`Format.Stringer` 等）不会生成，也不能在 **「纯」** 模式的 FGO 代码中使用。
 - 遇到 `@`...`` Go 原生块时**仅在翻译期产生警告**，不会被拒绝；原样块仍会被保留并参与编译，警告通过 `fgo: warning:` 输出。
 - 其余 FGO 语法（`let`、`catch`、`throws`、模板字符串、`??`、三元表达式等）仍可用。
 
@@ -170,7 +193,7 @@ Hello, FGO!
 - class 方法内用 `self` 指代当前对象（`pure` 只接受 `this`）；
 - 模板字符串插值需要显式转换（FGO 使用 fmt 转换）；
 - `??` 与三元表达式会被降级为 if 语句；
-- `throws` 自动补 `nil`、自动补裸 `return`、单变量赋值静默捕获 error 等兜底行为。
+- `throws` 自动补命名 error 结果（未命名 error 时补 `nil`）、自动补裸 `return`、单变量赋值静默捕获 error 等兜底行为。
 
 所有模式警告格式为 `文件:行:列: learner mode: ...`（或 `pure mode: ...`），由 fgo CLI 以 `fgo: warning:` 输出到 stderr。
 
@@ -432,7 +455,7 @@ func notify() void {
 - 支持普通函数、方法、函数字面量、函数类型和泛型函数。
 - 原生 Go 签名仍然可用，例如 `(int, error)`、`int`、`error`。
 - 函数体仍使用 Go 的 `return` 语句；FGO 对 `return` 做以下规范化：
-  - `return value`：`throws` 函数省略 error 占位值时，转译期只改写该 `return` 语句并补 `, nil`（`return value` -> `return value, nil`；多普通返回值 `return a, b` -> `return a, b, nil`）。
+  - `return value`：`throws` 函数省略 error 占位值时，若 error 有名字则补该命名结果（例如 `throws err`：`return value` -> `return value, err`），未命名 error 时补 `, nil`；转译期只改写该 `return` 语句。命名 error 未赋值时值自然为 `nil`。
   - `return value, err` / `return value, null`：显式返回 error，转译期不改写。
   - `return from <表达式>`：用于透传另一个调用的全部返回值（包括 error），如 `return from Text.ToInteger(text)`；转译期去掉 `from`，不补 `, nil`。**所有多返回值透传都必须使用 `return from`**，不能依赖普通 `return` 隐式透传。
   - 裸 `return`、只返回 error 的函数和函数签名保持不变；普通 `return` 的表达式数量不合法时会给出诊断并提示使用 `return from`。
@@ -863,7 +886,9 @@ internal/transpile/      import、限定符、成员名转译
 internal/goload/         模块感知的 go/types 导入器
 internal/shadow/         .gengo 影子模块
 internal/gotool/         go 命令与 build+exec
-example/doc-startup/     实践教程分章示例项目
+example/doc-startup/     实践教程第一部分分章示例项目
+example/chat-room/       实践教程第二部分命令行聊天室项目
+example/chat-web/        实践教程 Web 应用（后端 + Web 服务器）
 docs/index.md            文档站首页
 docs/guide/              指南：入门、语法、示例
 docs/spec/               规范：方言、类型、itsmygo、任务脚本
