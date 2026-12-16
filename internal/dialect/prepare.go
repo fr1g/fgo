@@ -17,6 +17,7 @@ import (
 var keywordAliases = map[string]string{
 	"function": "func",
 	"channel":  "chan",
+	"alike":    "~",
 }
 
 // Edit replaces a half-open byte range in the source.
@@ -122,7 +123,15 @@ func PrepareWithOptions(filename string, source []byte, options PrepareOptions) 
 	if err != nil {
 		return nil, err
 	}
-	withOut, err := rewriteOutArguments(filename, withKeywords)
+	withTildes, err := normalizeTildePrefix(filename, withKeywords)
+	if err != nil {
+		return nil, err
+	}
+	withAsync, err := rewriteAsyncAndDispatch(filename, withTildes)
+	if err != nil {
+		return nil, err
+	}
+	withOut, err := rewriteOutArguments(filename, withAsync)
 	if err != nil {
 		return nil, err
 	}
@@ -182,7 +191,7 @@ func PrepareWithOptions(filename string, source []byte, options PrepareOptions) 
 	if err != nil {
 		return nil, err
 	}
-	withClasses, err := rewriteClasses(filename, withTypeExprs)
+	withClasses, err := rewriteClasses(filename, withTypeExprs, mode, &warnings)
 	if err != nil {
 		return nil, err
 	}
@@ -195,7 +204,7 @@ func PrepareWithOptions(filename string, source []byte, options PrepareOptions) 
 		return nil, err
 	}
 	withoutCatch = withFromRestored
-	withoutCatch, err = expandTemplateLiterals(filename, withoutCatch, templates)
+	withoutCatch, err = expandTemplateLiterals(filename, withoutCatch, templates, mode, &warnings)
 	if err != nil {
 		return nil, err
 	}

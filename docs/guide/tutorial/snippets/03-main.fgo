@@ -1,0 +1,21 @@
+package main
+
+import {
+    Format
+}
+
+function greeting(name: string) returns (message: string) { // [!code ++]
+    message = "Hello, " + name + "!" // [!code ++]
+    return // [!code ++]
+} // [!code ++]
+ // [!code ++]
+function main() {
+    let name = Format.ReadLine("请输入你的名字：")
+    catch name as inputError {
+        Format.PrintLine("读取输入失败：", inputError)
+        return
+    }
+    Format.PrintLine("Hello, " + name + "!") // [!code --]
+    let message = greeting(name) // [!code ++]
+    Format.PrintLine(message) // [!code ++]
+}

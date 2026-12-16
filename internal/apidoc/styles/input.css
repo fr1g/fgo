@@ -1,0 +1,107 @@
+/*
+Source for the precompiled Tailwind CSS embedded in fgo.
+Rebuild from the repository root:
+  pnpm dlx @tailwindcss/cli@4 -i internal/apidoc/styles/input.css -o internal/apidoc/styles/tailwind.css --minify
+*/
+
+@import "tailwindcss" source(none);
+@source "../templates/*.html";
+
+@theme {
+  --color-fgo-bg: #f6f8f6;
+  --color-fgo-panel: #ffffff;
+  --color-fgo-text: #18352b;
+  --color-fgo-muted: #5c7168;
+  --color-fgo-line: #d7e4dd;
+  --color-fgo-accent: #007a55;
+  --color-fgo-code: #f0f5f2;
+  --color-fgo-th: #eef4f0;
+  --color-fgo-official: #e9f5ef;
+  --color-fgo-official-line: #b7d8c8;
+  --color-fgo-badge: #dff2e8;
+  --color-fgo-badge-text: #005b3f;
+  --color-fgo-tag: #e8eef5;
+  --color-fgo-tag-text: #2f4b6c;
+  --color-fgo-notice: #fff8e6;
+  --color-fgo-notice-line: #d6a400;
+  --color-fgo-header: #12352a;
+  --color-fgo-header-link: #c9f1de;
+  --color-fgo-code-keyword: #cf222e;
+  --color-fgo-code-string: #0a3069;
+  --color-fgo-code-number: #953800;
+  --color-fgo-code-comment: #6e7781;
+  --color-fgo-code-builtin: #8250df;
+}
+
+@layer base {
+  a {
+    @apply text-fgo-accent underline underline-offset-2;
+  }
+  code {
+    @apply rounded bg-fgo-code px-1 py-0.5 font-mono text-[0.92em];
+  }
+  pre {
+    @apply my-2 overflow-x-auto rounded-md border border-fgo-line bg-fgo-code p-3 text-sm leading-6;
+  }
+  pre code {
+    @apply bg-transparent p-0 text-[1em];
+  }
+  table {
+    @apply my-1 w-full border-collapse text-sm;
+  }
+  th,
+  td {
+    @apply border border-fgo-line px-2 py-1.5 text-left align-top;
+  }
+  th {
+    @apply bg-fgo-th font-semibold;
+  }
+}
+
+@layer components {
+  .doc-content {
+    @apply text-[0.95rem] leading-7;
+  }
+  .doc-content p {
+    @apply my-2;
+  }
+  .doc-content a {
+    @apply text-fgo-accent underline underline-offset-2;
+  }
+  .doc-content ul {
+    @apply my-2 list-disc space-y-1 pl-6;
+  }
+  .doc-content ol {
+    @apply my-2 list-decimal space-y-1 pl-6;
+  }
+  .doc-content h2 {
+    @apply mb-2 mt-4 text-xl font-bold;
+  }
+  .doc-content h3 {
+    @apply mb-2 mt-4 text-lg font-semibold;
+  }
+  .doc-content h4 {
+    @apply mb-1 mt-3 font-semibold;
+  }
+  .doc-content pre {
+    @apply my-2;
+  }
+  .doc-content blockquote {
+    @apply my-2 border-l-4 border-fgo-line pl-3 text-fgo-muted;
+  }
+  .go-keyword {
+    @apply text-fgo-code-keyword;
+  }
+  .go-string {
+    @apply text-fgo-code-string;
+  }
+  .go-number {
+    @apply text-fgo-code-number;
+  }
+  .go-comment {
+    @apply text-fgo-code-comment italic;
+  }
+  .go-builtin {
+    @apply text-fgo-code-builtin;
+  }
+}

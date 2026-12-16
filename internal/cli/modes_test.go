@@ -32,10 +32,188 @@ func TestPureModeRunsAndBuildsFormalOnlyWrapper(t *testing.T) {
 	if !strings.Contains(text, "var PrintLine = src.Println") {
 		t.Fatalf("pure wrapper lost renamed FGO symbol:\n%s", text)
 	}
-	for _, forbidden := range []string{"var Print = src.Print", "var Scan = src.Scan", "var Scanf = src.Scanf", "type Stringer = src.Stringer"} {
+	if !strings.Contains(text, "var Scan = src.Scan") {
+		t.Fatalf("pure wrapper lost formal kept symbol Scan:\n%s", text)
+	}
+	for _, forbidden := range []string{"var Print = src.Print", "var Scanf = src.Scanf", "type Stringer = src.Stringer"} {
 		if strings.Contains(text, forbidden) {
 			t.Errorf("pure wrapper still exports original Go name %q:\n%s", forbidden, text)
 		}
+	}
+}
+
+/// Agent:::TestClassReceiverModesEndToEnd run this and self receiver forms by mode
+func TestClassReceiverModesEndToEnd(t *testing.T) {
+	mainSource := strings.Join([]string{
+		"package main",
+		"",
+		"import {",
+		"    Format",
+		"}",
+		"",
+		"class Greeter {",
+		"    Name: string",
+		"",
+		"    function FromThis() returns (string) {",
+		`        return "this " + this.Name`,
+		"    }",
+		"",
+		"    function FromSelf() returns (string) {",
+		`        return "self " + self.Name`,
+		"    }",
+		"",
+		"    function FromTemplate() returns (string) {",
+		"        return $`${this.Name}/${self.Name}`",
+		"    }",
+		"}",
+		"",
+		"function main() {",
+		`    let greeter = NewGreeter("FGO")`,
+		"    Format.PrintLine(greeter.FromThis())",
+		"    Format.PrintLine(greeter.FromSelf())",
+		"    Format.PrintLine(greeter.FromTemplate())",
+		"}",
+		"",
+	}, "\n")
+	for _, testCase := range []struct {
+		mode      string
+		warnSelf  bool
+		wantError string
+	}{
+		{"wild", false, ""},
+		{"learner", true, ""},
+		{"pure", false, "self is disabled"},
+	} {
+		t.Run(testCase.mode, func(t *testing.T) {
+			root := withTempProject(t, map[string]string{
+				"go.mod":        "module example.com/receiver\n\ngo 1.27\n",
+				".fgo/fgoflags": "{\"mode\":\"" + testCase.mode + "\"}\n",
+				"main.fgo":      mainSource,
+			})
+			code, stdout, stderr := runCli(t, "run", ".")
+			if testCase.wantError != "" {
+				if code == 0 {
+					t.Fatalf("%s mode accepted self:\n%s", testCase.mode, stdout)
+				}
+				if !strings.Contains(stderr, testCase.wantError) || !strings.Contains(stderr, "pure mode") {
+					t.Fatalf("unexpected %s error:\n%s", testCase.mode, stderr)
+				}
+				return
+			}
+			if code != 0 {
+				t.Fatalf("%s run exited %d\nstdout:\n%s\nstderr:\n%s", testCase.mode, code, stdout, stderr)
+			}
+			for _, expected := range []string{"this FGO", "self FGO", "FGO/FGO"} {
+				if !strings.Contains(stdout, expected) {
+					t.Errorf("%s output missing %q:\n%s", testCase.mode, expected, stdout)
+				}
+			}
+			if testCase.warnSelf {
+				if !strings.Contains(stderr, "self still refers") || !strings.Contains(stderr, "inside a template") {
+					t.Fatalf("learner mode did not warn about self:\n%s", stderr)
+				}
+			} else if strings.Contains(stderr, "learner mode") {
+				t.Fatalf("%s mode unexpectedly warned:\n%s", testCase.mode, stderr)
+			}
+			generated, err := os.ReadFile(filepath.Join(root, ".gengo", "main_fgo.go"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if testCase.mode == "pure" {
+				if !strings.Contains(string(generated), "func (this *Greeter)") {
+					t.Fatalf("pure generated receiver is not this:\n%s", generated)
+				}
+			} else if !strings.Contains(string(generated), "func (self *Greeter)") {
+				t.Fatalf("%s generated receiver is not self:\n%s", testCase.mode, generated)
+			}
+		})
+	}
+}
+
+/// Agent:::TestPureModeTemplateUsesFormalFmt run template without native fmt access
+func TestPureModeTemplateUsesFormalFmt(t *testing.T) {
+	mainSource := strings.Join([]string{
+		"package main",
+		"",
+		"import {",
+		"    Format",
+		"}",
+		"",
+		"class Greeter {",
+		"    Name: string",
+		"",
+		"    function Greet() returns (string) {",
+		"        return $`hello ${this.Name}`",
+		"    }",
+		"}",
+		"",
+		"function main() {",
+		`    let greeter = NewGreeter("FGO")`,
+		"    Format.PrintLine(greeter.Greet())",
+		"}",
+		"",
+	}, "\n")
+	root := withTempProject(t, map[string]string{
+		"go.mod":        "module example.com/puretemplate\n\ngo 1.27\n",
+		".fgo/fgoflags": "{\"mode\":\"pure\"}\n",
+		"main.fgo":      mainSource,
+	})
+	code, stdout, stderr := runCli(t, "run", ".")
+	if code != 0 {
+		t.Fatalf("pure template run exited %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	if !strings.Contains(stdout, "hello FGO") {
+		t.Fatalf("unexpected pure template output:\n%s", stdout)
+	}
+	if strings.Contains(stderr, "pure mode") || strings.Contains(stderr, "learner mode") {
+		t.Fatalf("pure template unexpectedly warned:\n%s", stderr)
+	}
+	generated, err := os.ReadFile(filepath.Join(root, ".gengo", "main_fgo.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(generated), "FormatValue") || strings.Contains(string(generated), "fmt.Sprint") {
+		t.Fatalf("pure template did not use the formal fmt helper:\n%s", generated)
+	}
+	if !strings.Contains(string(generated), "func (this *Greeter) Greet()") {
+		t.Fatalf("pure generated receiver is not this:\n%s", generated)
+	}
+}
+
+/// Agent:::TestPureModeTemplateAutoImportsFormalFmt inject wrapper for template without fmt import
+func TestPureModeTemplateAutoImportsFormalFmt(t *testing.T) {
+	mainSource := strings.Join([]string{
+		"package main",
+		"",
+		"function label(name: string) returns (string) {",
+		"    let text = $`hello ${name}`",
+		"    return text",
+		"}",
+		"",
+		"function main() {",
+		"    let text = label(\"FGO\")",
+		"    _ = text",
+		"}",
+		"",
+	}, "\n")
+	root := withTempProject(t, map[string]string{
+		"go.mod":        "module example.com/puretemplateimport\n\ngo 1.27\n",
+		".fgo/fgoflags": "{\"mode\":\"pure\"}\n",
+		"main.fgo":      mainSource,
+	})
+	code, _, stderr := runCli(t, "run", ".")
+	if code != 0 {
+		t.Fatalf("pure template run exited %d\nstderr:\n%s", code, stderr)
+	}
+	if strings.Contains(stderr, "pure mode") || strings.Contains(stderr, "learner mode") {
+		t.Fatalf("pure template unexpectedly warned:\n%s", stderr)
+	}
+	generated, err := os.ReadFile(filepath.Join(root, ".gengo", "main_fgo.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(generated), "FormatValue") || strings.Contains(string(generated), `"fmt"`) {
+		t.Fatalf("pure template did not route fmt through the wrapper:\n%s", generated)
 	}
 }
 
@@ -199,7 +377,7 @@ func TestWildModeKeepsCurrentBehavior(t *testing.T) {
 
 /// Agent:::TestInvalidModeConfigFails reject malformed fgoflags
 func TestInvalidModeConfigFails(t *testing.T) {
-	for _, content := range []string{"{\"mode\":\"nope\"}\n", "not-json\n"} {
+	for _, content := range []string{"{\"mode\":\"nope\"}\n", "{\"mode\":\"wild\",\"language\":\"fr\"}\n", "not-json\n"} {
 		withTempProject(t, map[string]string{
 			"go.mod":        "module example.com/badmode\n\ngo 1.27\n",
 			".fgo/fgoflags": content,
@@ -229,6 +407,9 @@ func TestInitCreatesDefaultFgoFlags(t *testing.T) {
 	}
 	if !strings.Contains(string(data), "\"mode\"") || !strings.Contains(string(data), "\"wild\"") {
 		t.Fatalf("unexpected default fgoflags:\n%s", data)
+	}
+	if !strings.Contains(string(data), "\"language\"") || !strings.Contains(string(data), "\"chs\"") {
+		t.Fatalf("default fgoflags does not include language chs:\n%s", data)
 	}
 }
 
@@ -499,10 +680,10 @@ func TestAliasRuleEndToEnd(t *testing.T) {
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			files := map[string]string{
-				"go.mod":                  "module example.com/aliasrules\n\ngo 1.27\n",
-				"itsmygo/strings.itsmygo": "ToUpper += Uppercase\n",
-				"itsmygo/strconv.itsmygo": "Atoi += ParseNumber\n",
-				"main.fgo":                mainSource,
+				"go.mod":                       "module example.com/aliasrules\n\ngo 1.27\n",
+				".fgo/itsmygo/strings.itsmygo": "ToUpper += Uppercase\n",
+				".fgo/itsmygo/strconv.itsmygo": "Atoi += ParseNumber\n",
+				"main.fgo":                     mainSource,
 			}
 			if testCase.mode != "" {
 				files[".fgo/fgoflags"] = testCase.mode
@@ -680,6 +861,51 @@ func TestReadLinePromptEndToEnd(t *testing.T) {
 	}
 	if !strings.Contains(explainOut, "ReadLine") || !strings.Contains(explainOut, "built-in") {
 		t.Fatalf("unexpected explain output:\n%s", explainOut)
+	}
+}
+
+/// Agent:::TestPureModeScanFormalName use retained formal Scan with out
+func TestPureModeScanFormalName(t *testing.T) {
+	withStdin(t, "Ada\n")
+	mainSource := strings.Join([]string{
+		"package main",
+		"",
+		"import {",
+		"    Format,",
+		"}",
+		"",
+		"function main() {",
+		"    var name: string",
+		"    let count, scanErr = Format.Scan(out name)",
+		"    if scanErr != null {",
+		`        Format.PrintLine("读取输入失败：", scanErr)`,
+		"        return",
+		"    }",
+		`    Format.PrintLine("读取了", count, "项：", name)`,
+		"}",
+		"",
+	}, "\n")
+	withTempProject(t, map[string]string{
+		"go.mod":        "module example.com/scanf\n\ngo 1.27\n",
+		".fgo/fgoflags": "{\"mode\":\"pure\"}\n",
+		"main.fgo":      mainSource,
+	})
+	code, stdout, stderr := runCli(t, "run", ".")
+	if code != 0 {
+		t.Fatalf("pure scan run exited %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	if !strings.Contains(stdout, "读取了 1 项： Ada") {
+		t.Fatalf("unexpected pure scan output:\n%s", stdout)
+	}
+	if strings.Contains(stderr, "pure mode") || strings.Contains(stderr, "learner mode") {
+		t.Fatalf("pure scan unexpectedly warned:\n%s", stderr)
+	}
+	wrapper, err := os.ReadFile(filepath.Join(".gengo", "fgo_std", "fmt", "wrap.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(wrapper), "var Scan = src.Scan") {
+		t.Fatalf("fmt wrapper missing formal Scan:\n%s", wrapper)
 	}
 }
 

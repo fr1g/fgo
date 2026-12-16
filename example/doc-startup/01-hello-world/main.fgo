@@ -1,0 +1,10 @@
+package main
+
+import {
+    Format
+}
+
+function main() {
+    let message = "Hello, FGO!"
+    Format.PrintLine(message)
+}

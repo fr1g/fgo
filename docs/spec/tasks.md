@@ -60,7 +60,7 @@ fgo dev           # 无额外参数且不是内置命令时的简写
 }
 ```
 
-同时会把 `.gengo/` 和 `/app` 加入 `.gitignore`。
+同时会把 `.gengo/`、`/app` 和 `.fgo/*` 加入 `.gitignore`，并保留 `.fgo/fgoflags` 与 `.fgo/itsmygo/`。
 
 使用：
 

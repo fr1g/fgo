@@ -11,6 +11,7 @@ Fprint = Write
 Fprintln = WriteLine
 Scanf = ScanFormatted
 Scanln = ScanLine
+Scan = Scan
 Sscan = CollectTextParsed
 Sscanf = CollectTextFormattedParsed
 Sscanln = CollectTextLineParsed

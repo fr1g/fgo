@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"go/token"
 	"strings"
+
+	"github.com/fr1g/fgo/internal/fgoflags"
 )
 
 // classField is one class field.
@@ -16,6 +18,7 @@ type classField struct {
 type classMethod struct {
 	name       string
 	funcStart  int
+	bodyOpen   int
 	bodyClose  int
 	sourceText string
 }
@@ -32,7 +35,7 @@ type classInfo struct {
 }
 
 /// Agent:::rewriteClasses translate class declarations into Go structs and methods
-func rewriteClasses(filename string, source []byte) ([]byte, error) {
+func rewriteClasses(filename string, source []byte, mode fgoflags.Mode, warnings *[]string) ([]byte, error) {
 	tokens, positions, err := scanTokens(filename, source)
 	if err != nil {
 		return nil, err
@@ -56,7 +59,7 @@ func rewriteClasses(filename string, source []byte) ([]byte, error) {
 	}
 	edits := make([]Edit, 0)
 	for _, info := range classes {
-		text, err := renderClass(info, byName, source, tokens, positions)
+		text, err := renderClass(filename, info, byName, source, tokens, positions, mode, warnings)
 		if err != nil {
 			return nil, err
 		}
@@ -187,14 +190,15 @@ func parseClassMethod(filename string, source []byte, tokens []tokenInfo, positi
 	return classMethod{
 		name:       methodName,
 		funcStart:  start,
+		bodyOpen:   bodyOpen,
 		bodyClose:  bodyClose,
 		sourceText: string(source[startOffset:endOffset]),
 	}, bodyClose + 1, nil
 }
 
 /// Agent:::renderClass generate Go type, methods, constructor and assertions
-func renderClass(info *classInfo, classes map[string]*classInfo, source []byte, tokens []tokenInfo, positions tokenPositions) (string, error) {
-	receiver := "self"
+func renderClass(filename string, info *classInfo, classes map[string]*classInfo, source []byte, tokens []tokenInfo, positions tokenPositions, mode fgoflags.Mode, warnings *[]string) (string, error) {
+	receiver := classReceiverName(mode)
 	var out strings.Builder
 	out.WriteString("type ")
 	out.WriteString(info.name)
@@ -211,7 +215,7 @@ func renderClass(info *classInfo, classes map[string]*classInfo, source []byte, 
 	}
 	out.WriteString("}\n")
 	for _, method := range info.methods {
-		text, err := rewriteClassCommandSpell(info, method, receiver, classes, source, tokens, positions)
+		text, err := rewriteClassMethod(filename, info, method, receiver, classes, source, tokens, positions, mode, warnings)
 		if err != nil {
 			return "", err
 		}
@@ -235,8 +239,27 @@ func renderClass(info *classInfo, classes map[string]*classInfo, source []byte, 
 	return out.String(), nil
 }
 
-/// Agent:::rewriteClassCommandSpell rewrite commandspell.Method calls in a method
-func rewriteClassCommandSpell(info *classInfo, method classMethod, receiver string, classes map[string]*classInfo, source []byte, tokens []tokenInfo, positions tokenPositions) (string, error) {
+/// Agent:::classReceiverName choose the generated receiver keyword for one mode
+func classReceiverName(mode fgoflags.Mode) string {
+	if mode == fgoflags.ModePure {
+		return "this"
+	}
+	return "self"
+}
+
+/// Agent:::receiverAliasAllowed report whether a receiver spelling is allowed in one mode
+func receiverAliasAllowed(mode fgoflags.Mode, name string) bool {
+	if name != "self" && name != "this" {
+		return false
+	}
+	if mode == fgoflags.ModePure {
+		return name == "this"
+	}
+	return true
+}
+
+/// Agent:::rewriteClassMethod rewrite commandspell and receiver aliases in a method
+func rewriteClassMethod(filename string, info *classInfo, method classMethod, receiver string, classes map[string]*classInfo, source []byte, tokens []tokenInfo, positions tokenPositions, mode fgoflags.Mode, warnings *[]string) (string, error) {
 	text := method.sourceText
 	startOffset := positions.offset(tokens[method.funcStart].pos)
 	edits := make([]Edit, 0)
@@ -260,6 +283,31 @@ func rewriteClassCommandSpell(info *classInfo, method classMethod, receiver stri
 		stop := start + tokenWidth(tokens[index]) + 1 + tokenWidth(tokens[index+2])
 		edits = append(edits, Edit{Start: start, End: stop, Replace: []byte(replacement)})
 		index += 2
+	}
+	for index := method.bodyOpen + 1; index < method.bodyClose; index++ {
+		if tokens[index].tok != token.IDENT {
+			continue
+		}
+		name := tokens[index].lit
+		if name != "self" && name != "this" {
+			continue
+		}
+		if index > 0 && tokens[index-1].tok == token.PERIOD {
+			continue
+		}
+		if !receiverAliasAllowed(mode, name) {
+			return "", positions.errorAt(tokens[index].pos, "pure mode: self is disabled; use \"this\" to refer to the current object")
+		}
+		if mode == fgoflags.ModeLearner && name == "self" && warnings != nil {
+			location := positions.fset.Position(tokens[index].pos)
+			*warnings = append(*warnings, fmt.Sprintf("%s:%d:%d: learner mode: self still refers to the current object, but pure mode only accepts this", filename, location.Line, location.Column))
+		}
+		if name == receiver {
+			continue
+		}
+		start := positions.offset(tokens[index].pos) - startOffset
+		stop := start + tokenWidth(tokens[index])
+		edits = append(edits, Edit{Start: start, End: stop, Replace: []byte(receiver)})
 	}
 	return string(applyEdits([]byte(text), edits)), nil
 }

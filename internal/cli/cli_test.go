@@ -210,6 +210,11 @@ func TestInit(t *testing.T) {
 	if !strings.Contains(string(gitignore), "/app") {
 		t.Error(".gitignore does not ignore /app")
 	}
+	for _, entry := range []string{".fgo/*", "!.fgo/fgoflags", "!.fgo/itsmygo/"} {
+		if !strings.Contains(string(gitignore), entry) {
+			t.Errorf(".gitignore does not contain %q:\n%s", entry, gitignore)
+		}
+	}
 
 	old, err := os.Getwd()
 	if err != nil {

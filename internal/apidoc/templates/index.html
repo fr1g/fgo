@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="{{.UI.Lang}}" class="scroll-pt-20">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.ProjectName}} · {{.UI.Brand}}</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="min-h-screen bg-fgo-bg text-fgo-text antialiased">
+<header class="fixed inset-x-0 top-0 z-50 h-14 border-b border-white/10 bg-fgo-header px-4 text-sm text-white shadow-sm sm:px-6">
+  <div class="mx-auto flex h-full max-w-[68rem] items-center justify-between gap-4">
+    <span class="shrink-0 font-semibold tracking-wide">{{.UI.Brand}}</span>
+    <div class="flex min-w-0 items-center gap-4">
+      <a href="https://fgo.vot.moe/" target="_blank" rel="noopener noreferrer" class="shrink-0 text-fgo-header-link underline underline-offset-2 hover:text-white">{{.UI.SyntaxDocsLink}}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false" style="vertical-align: -0.125em; margin-left: 0.25em"><path d="M9 4L4 4L4 20L20 20L20 15" stroke="currentColor" stroke-linecap="square" stroke-width="2"/><path d="M19.25 4.75L12 12M14 4H20L20 10" stroke="currentColor" stroke-linecap="square" stroke-width="2"/></svg></a>
+      <span class="min-w-0 truncate text-fgo-header-link" title="{{.UI.ProjectLabel}}{{.ProjectName}}">{{.UI.ProjectLabel}}{{.ProjectName}}</span>
+    </div>
+  </div>
+</header>
+<main class="mx-auto max-w-[68rem] px-4 pb-12 pt-20 sm:px-6">
+  <header class="mb-5 rounded-lg border border-fgo-line bg-fgo-panel p-5 sm:p-6">
+    <h1 class="mb-1 text-3xl font-bold tracking-tight">{{.UI.Brand}}</h1>
+    <p class="mb-3 text-fgo-muted">{{.UI.HomeSubtitle}}</p>
+    <dl class="mb-3 flex flex-wrap gap-x-6 gap-y-2">
+      <div class="flex gap-1.5"><dt class="text-fgo-muted">{{.UI.GoToolchain}}</dt><dd>{{.GoVersion}}</dd></div>
+      <div class="flex gap-1.5"><dt class="text-fgo-muted">{{.UI.Generator}}</dt><dd>fgo {{.GeneratorVersion}}</dd></div>
+      <div class="flex gap-1.5"><dt class="text-fgo-muted">{{.UI.PackageCount}}</dt><dd>{{len .Packages}}</dd></div>
+    </dl>
+    <p class="rounded border-l-[3px] border-fgo-notice-line bg-fgo-notice px-3 py-2 text-sm"><strong>{{.UI.SourceNoteLabel}}</strong>{{.SourceNote}}</p>
+  </header>
+  <section class="overflow-x-auto">
+    <table class="m-0">
+      <thead><tr><th>{{.UI.TablePackageFGO}}</th><th>{{.UI.TableImportPath}}</th><th>{{.UI.TableGoPackage}}</th><th class="whitespace-nowrap">{{.UI.TableAPICount}}</th><th>{{.UI.TableSynopsis}}</th><th class="whitespace-nowrap">{{.UI.TableDocSource}}</th></tr></thead>
+      <tbody>
+      {{range .Packages}}<tr>
+        <td class="whitespace-nowrap"><a href="{{.Link}}"><code>{{.FGOName}}</code></a></td>
+        <td><code>{{.ImportPath}}</code></td>
+        <td><code>{{.GoName}}</code></td>
+        <td class="whitespace-nowrap">{{.Count}}</td>
+        <td>{{.Synopsis}}</td>
+        <td class="whitespace-nowrap"><span class="inline-block whitespace-nowrap rounded-full bg-fgo-badge px-2 py-0.5 text-xs font-semibold text-fgo-badge-text">{{.DocLabel}}</span></td>
+      </tr>{{end}}
+      </tbody>
+    </table>
+  </section>
+</main>
+<footer class="py-4 text-center text-sm text-fgo-muted">{{.UI.FooterPrefix}}{{.GoVersion}}</footer>
+</body>
+</html>

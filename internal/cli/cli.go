@@ -53,6 +53,7 @@ Commands:
   transpile                    generate .gengo without building
   <task>                       shorthand for a non-built-in fgo.json task
   explain <Qualifier.Member>   look up an itsmygo rule
+  apidoc [.] [--host [addr]]   generate API docs under .fgo/docs and optionally serve them
   clean                        remove the .gengo shadow directory
   install [--dir dir] [--no-path] install fgo into ~/.fgo and add it to PATH
   uninstall [--dir dir] [--no-path] remove fgo and clean its PATH entry
@@ -60,7 +61,7 @@ Commands:
 
 Global flags:
   --root <dir>       project root (defaults to nearest go.mod)
-  --itsmygo <dir>    override the project itsmygo table directory
+  --itsmygo <dir>    override the project itsmygo table directory (default .fgo/itsmygo)
   --gengo <dir>      override the .gengo shadow directory
   -v, --verbose      print extra information
 `
@@ -111,6 +112,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return app.commandTranspile(options, commandArgs)
 	case "explain":
 		return app.commandExplain(options, commandArgs)
+	case "apidoc":
+		return app.commandAPIDoc(ctx, options, commandArgs)
 	case "clean":
 		return app.commandClean(options, commandArgs)
 	case "install":

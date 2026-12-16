@@ -21,6 +21,22 @@ const (
 	ModeWild Mode = "wild"
 )
 
+// Language is one supported FGO user interface language.
+type Language string
+
+const (
+	// LanguageChinese selects Simplified Chinese.
+	LanguageChinese Language = "chs"
+	// LanguageEnglish selects English.
+	LanguageEnglish Language = "en"
+)
+
+// Config is the loaded project configuration from .fgo/fgoflags.
+type Config struct {
+	Mode     Mode
+	Language Language
+}
+
 /// Agent:::ConfigPath build the .fgo/fgoflags path for a project root
 func ConfigPath(root string) string {
 	return filepath.Join(root, ".fgo", "fgoflags")
@@ -39,28 +55,46 @@ func ParseMode(value string) (Mode, error) {
 	}
 }
 
-// fileConfig is the JSON object stored in .fgo/fgoflags.
-type fileConfig struct {
-	Mode  string `json:"mode"`
-	Level string `json:"level"`
+/// Agent:::ParseLanguage validate and normalize a language string
+func ParseLanguage(value string) (Language, error) {
+	normalized := Language(strings.ToLower(strings.TrimSpace(value)))
+	switch normalized {
+	case LanguageChinese, LanguageEnglish:
+		return normalized, nil
+	case "":
+		return LanguageChinese, nil
+	default:
+		return "", fmt.Errorf("invalid FGO language %q; expected chs or en", value)
+	}
 }
 
-/// Agent:::Load read the project mode, defaulting to wild when absent
-func Load(root string) (Mode, error) {
+// fileConfig is the JSON object stored in .fgo/fgoflags.
+type fileConfig struct {
+	Mode     string `json:"mode"`
+	Level    string `json:"level"`
+	Language string `json:"language"`
+}
+
+/// Agent:::LoadConfig read project mode and language with defaults
+func LoadConfig(root string) (Config, error) {
 	path := ConfigPath(root)
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return ModeWild, nil
+			return Config{Mode: ModeWild, Language: LanguageChinese}, nil
 		}
-		return "", fmt.Errorf("read %s: %w", path, err)
+		return Config{}, fmt.Errorf("read %s: %w", path, err)
 	}
 	if strings.TrimSpace(string(data)) == "" {
-		return ModeWild, nil
+		return Config{Mode: ModeWild, Language: LanguageChinese}, nil
 	}
 	var config fileConfig
 	if err := json.Unmarshal(data, &config); err != nil {
-		return "", fmt.Errorf("parse %s: %w", path, err)
+		return Config{}, fmt.Errorf("parse %s: %w", path, err)
+	}
+	language, err := ParseLanguage(config.Language)
+	if err != nil {
+		return Config{}, fmt.Errorf("%s: %w", path, err)
 	}
 	modeValue := strings.TrimSpace(config.Mode)
 	levelValue := strings.TrimSpace(config.Level)
@@ -68,22 +102,31 @@ func Load(root string) (Mode, error) {
 		left, leftErr := ParseMode(modeValue)
 		right, rightErr := ParseMode(levelValue)
 		if leftErr != nil {
-			return "", fmt.Errorf("%s: %w", path, leftErr)
+			return Config{}, fmt.Errorf("%s: %w", path, leftErr)
 		}
 		if rightErr != nil {
-			return "", fmt.Errorf("%s: %w", path, rightErr)
+			return Config{}, fmt.Errorf("%s: %w", path, rightErr)
 		}
 		if left != right {
-			return "", fmt.Errorf("%s: conflicting mode %q and level %q", path, modeValue, levelValue)
+			return Config{}, fmt.Errorf("%s: conflicting mode %q and level %q", path, modeValue, levelValue)
 		}
-		return left, nil
+		return Config{Mode: left, Language: language}, nil
 	}
 	if modeValue == "" {
 		modeValue = levelValue
 	}
 	mode, err := ParseMode(modeValue)
 	if err != nil {
-		return "", fmt.Errorf("%s: %w", path, err)
+		return Config{}, fmt.Errorf("%s: %w", path, err)
 	}
-	return mode, nil
+	return Config{Mode: mode, Language: language}, nil
+}
+
+/// Agent:::Load read the project mode, defaulting to wild when absent
+func Load(root string) (Mode, error) {
+	config, err := LoadConfig(root)
+	if err != nil {
+		return "", err
+	}
+	return config.Mode, nil
 }

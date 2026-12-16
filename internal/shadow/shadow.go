@@ -26,6 +26,7 @@ type Options struct {
 type Project struct {
 	Root       string
 	Mode       fgoflags.Mode
+	Language   fgoflags.Language
 	ModulePath string
 	TableDir   string
 	GengoDir   string
@@ -98,7 +99,7 @@ func Discover(options Options) (*Project, error) {
 		Verbose:  options.Verbose,
 	}
 	if project.TableDir == "" {
-		project.TableDir = filepath.Join(root, "itsmygo")
+		project.TableDir = filepath.Join(root, ".fgo", "itsmygo")
 	} else if !filepath.IsAbs(project.TableDir) {
 		project.TableDir = filepath.Join(root, project.TableDir)
 	}
@@ -178,11 +179,12 @@ func readGoMod(goBinary, root string) (string, []Replace, error) {
 
 /// Agent:::Prepare build a fresh .gengo shadow module
 func (p *Project) Prepare(registry *itsmygo.Registry) (build *Build, err error) {
-	mode, err := fgoflags.Load(p.Root)
+	config, err := fgoflags.LoadConfig(p.Root)
 	if err != nil {
 		return nil, err
 	}
-	p.Mode = mode
+	p.Mode = config.Mode
+	p.Language = config.Language
 	if err := p.checkReservedNames(); err != nil {
 		return nil, err
 	}

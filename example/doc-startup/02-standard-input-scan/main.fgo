@@ -1,0 +1,15 @@
+package main
+
+import {
+    Format
+}
+
+function main() {
+    var name: string
+    let count, scanErr = Format.Scan(out name)
+    if scanErr != null {
+        Format.PrintLine("读取输入失败：", scanErr)
+        return
+    }
+    Format.PrintLine("读取了", count, "项：", name)
+}

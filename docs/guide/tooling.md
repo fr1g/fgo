@@ -1,6 +1,6 @@
 # 导入与构建
 
-## 普通 import
+## Go 原生 import（wild 或 learner）
 
 ```go
 import "fmt"
@@ -8,6 +8,8 @@ import "net/http"
 ```
 
 真实 Go import path 继续可用。没有 itsmygo 表的包会保持原生 import，不生成 wrapper。
+
+这一节的形式只在 `wild` 和 `learner` 中可用。`pure` 只接受 FGO 形式的 `import { ... }`，也不能在导入列表里写原生路径；具体规则见下文“用户模式与配置”，完整项目示例见[实践教程](/guide/tutorial/)。
 
 ## FGO 包名 import
 
@@ -21,9 +23,9 @@ import {
 
 - 裸名字通过 itsmygo 当前有效表解析为真实路径。
 - `Package as Alias` 指定 FGO 别名，别名必须是合法标识符；原生路径也可以写成 `@"path" as Alias`。别名和原 FGO 包名都可用于限定符。
-- `@"path"` 是显式原生路径；直接写 `"path"` 也可以。
+- `@"path"` 是显式原生路径；直接写 `"path"` 也可以。这两种原生路径写法只在 `wild` 和 `learner` 中可用，`pure` 只能写裸 FGO 包名和 `Package as Alias`。
 - 正式导入项之间必须用逗号分隔；最后一项后可带或不带逗号，单个导入项不需要逗号。换行、空格和显式分号不能作为分隔符。
-- 两种形式可以混用，重复路径会去重；同一路径使用不同别名重复导入会报错。
+- 在 `wild` 和 `learner` 中，原生 import 与 FGO 导入可以混用；重复路径会去重，同一路径使用不同别名重复导入会报错。
 - FGO 包名必须在所有表中全局唯一；重复时连 import 别名也无法解决，只能修改对照表。
 - 原始 Go 包名冲突（例如 `math/rand` 与 `crypto/rand`）可以用别名或 FGO 包名区分；含原样块的文件必须至少给一个 import 加显式别名。
 - 未知 FGO 名会报错。裸名字解析会检查全部已加载的表，因此一个损坏或重名的表会影响所有 FGO 包名导入。
@@ -57,17 +59,17 @@ import (
 
 - 影子模块路径与原项目一致，构建时使用 `GOWORK=off`。
 - 源项目根目录不能有任何名为 `fgo_std` 的条目（大小写不敏感）。
-- 构建会跳过 `.gengo/`；`fgo init` 会把它加入 `.gitignore`，手工项目需要自行添加。
+- 构建会跳过 `.gengo/`；`fgo init` 会把它加入 `.gitignore`，同时用 `.fgo/*` 忽略 `.fgo` 下的生成物（例如 `.fgo/docs/`），但通过 `!.fgo/fgoflags` 和 `!.fgo/itsmygo/` 保留用户配置与自定义对照表；手工项目需要自行添加这些规则。
 - `fgo clean` 只删除带 `.fgo_shadow` 标记的 `.gengo`，不会删除手工创建的目录。
 - wrapper 中的包级变量是快照；泛型类型别名会跳过并给出警告。
 
 ## 用户模式与配置
 
-项目行为由根目录 `.fgo/fgoflags`（JSON）控制：`{"mode":"pure"}`、`{"mode":"learner"}` 或 `{"mode":"wild"}`（默认；也接受 `level` 别名）。
+项目行为由根目录 `.fgo/fgoflags`（JSON）控制：`{"mode":"pure"}`、`{"mode":"learner"}` 或 `{"mode":"wild"}`（默认；也接受 `level` 别名）。`language` 控制界面语言：`chs`（默认，简体中文）或 `en`（英文），当前用于生成的 apidoc 界面和提示文字，Go 文档内容本身不翻译。
 
 - `wild`：保持现状，可混用 FGO 与 Go 特性。
-- `pure`：只允许 FGO 形式导入和 FGO 正式名称；拒绝原生 Go 导入、`func`/`chan`、Go 原版包名/成员名；包装包只生成带明确 FGO 命名规则的符号；Go `@`...`` 原样块仅在翻译期产生警告。
-- `learner`：行为不变，但翻译期对 FGO 兜底/语法糖输出 Go 注意事项警告；警告不阻止构建。
+- `pure`：只允许 FGO 形式导入和 FGO 正式名称；拒绝原生 Go 导入、`func`/`chan`、Go 原版包名/成员名；class 方法内只接受 `this`；包装包只生成带明确 FGO 命名规则的符号；Go `@`...`` 原样块仅在翻译期产生警告。
+- `learner`：行为不变，但翻译期对 FGO 兜底/语法糖输出 Go 注意事项警告（包括 class 中使用 `self`）；警告不阻止构建。
 
 模式警告由 fgo CLI 以 `fgo: warning:` 输出到 stderr；配置损坏或模式未知会使转译失败。转译期出错时，错误位置之后会附带出错行的完整源码文本。
 
@@ -90,6 +92,7 @@ fgo [--root dir] [--itsmygo dir] [--gengo dir] [-v] <command> [args]
 | `fgo transpile` | 只生成 `.gengo`，不接受参数 |
 | `<task>` | 无额外参数时，非内置任务名的简写 |
 | `fgo explain <Qualifier.Member>` | 查询 itsmygo 规则 |
+| `fgo apidoc [.] [--host [addr]]` | 为当前项目的有效 itsmygo 包生成 `.fgo/docs/` HTML API 文档，并可启动预览服务 |
 | `fgo clean` | 删除带标记的 `.gengo` |
 | `fgo install [--dir dir] [--no-path]` | 安装当前 fgo 到 `~/.fgo`，覆盖前输出版本对比并配置用户 PATH |
 | `fgo uninstall [--dir dir] [--no-path]` | 删除 fgo 二进制、清理空安装目录和带标记的 PATH 配置 |
@@ -103,6 +106,43 @@ fgo [--root dir] [--itsmygo dir] [--gengo dir] [-v] <command> [args]
 - `--root` 要求该目录直接包含 `go.mod`，不会向上查找；`build` / `run` / `test` 仍要求当前目录位于项目根内。
 - 所有命令都要求 `go` 在 `PATH` 中，包括 `init`、`version` 和任务列表。
 
+## 生成 API 文档
+
+在独立 FGO 项目根执行：
+
+```bash
+fgo apidoc .
+```
+
+命令使用项目的有效 itsmygo 表（内置表加项目 `.fgo/itsmygo/` 覆盖表），在 `.fgo/docs/` 下生成 `index.html`、`style.css` 和每个包一个页面 `packages/<Go 导入路径>.html`。路径以 Go 导入路径为准，因此修改 FGO 包名不会改变页面位置。
+
+生成的页面使用 Tailwind CSS 工具类；`style.css` 是 fgo 内嵌的预编译 Tailwind 构建，生成时直接复制，不依赖 CDN。顶部导航栏固定在页面顶部，提供返回索引的链接、所属项目和打开 `fgo.vot.moe` 的 FGO 写法文档链接。
+
+Go 声明、签名、示例以及 Go 文档注释中的代码块会在生成阶段用 `go/scanner` 做语法高亮，样式包含在内嵌 Tailwind CSS 中，不依赖前端脚本、CDN 或第三方 Go 依赖。
+
+每个包页面包含：
+
+- FGO 包名、Go 包名和导入路径，以及包名映射规则；
+- 每个导出函数、方法、类型、常量和变量的 Go 原名、FGO 主名与别名、所属包、映射规则及来源；
+- Go 声明代码、展开后的参数和返回值列表（含命名结果、可变参数、泛型类型参数）；
+- 同名声明（重载）区。Go 不支持函数重载，该区按显示名称汇总同名声明并按接收者区分；
+- 来自当前 Go 工具链 `go/doc` 的文档注释和示例，标注为“Go 官方文档”（标准库）或“Go 源码文档（非标准库官方文档）”；FGO 生成的映射和参数/返回值整理与这些内容分开标注。
+
+项目 `.fgo/itsmygo/` 中的规则会覆盖内置表并反映到文档中；标准的 itsmygo 加载机制和内置预设本身不受影响。文档由当前调用的 `go` 工具链源码生成，并显示实际 Go 版本；类型方法名不由 itsmygo 映射，页面会保持 Go 原名并明确标注。生成失败时不会替换已有的 `.fgo/docs/`。
+
+生成时终端会提示 `.fgo/docs/` 包含当前 Go 工具链中标准库源码与示例的版权内容，请勿直接分发文档成品；如需分享，请保留相关版权声明并注明 The Go Authors 与 BSD-3-Clause 许可。
+
+生成的 `.fgo/docs/LICENSE` 随文档一起输出，汇总 Go 标准库文档、TDesign Icons（新标签页打开图标）和 Tailwind CSS 的许可文本。顶部导航栏的“FGO 写法文档”链接带下划线和外部打开图标。
+
+加上 `--host` 会在生成并覆盖 `.fgo/docs/` 后，用 Go 标准库 `net/http` 的静态文件服务启动预览，不需要 Node.js 或 Express：
+
+```bash
+fgo apidoc . --host
+fgo apidoc . --host=127.0.0.1:9000
+```
+
+默认地址是 `127.0.0.1:3080`，启动后打印可直接点击的访问链接，按 `Ctrl+C` 停止；端口被占用时会自动依次尝试后续端口。生成的界面语言由项目 `.fgo/fgoflags` 的 `language` 决定（`chs` 默认或 `en`）。`--host=:0` 由系统分配空闲端口。也可以把地址写在 `--host` 后面（`--host 127.0.0.1:9000`）。页面 `<title>` 和顶部导航栏都显示项目根目录名（`.fgo/` 所在文件夹的名称），便于多个项目同时预览时区分标签页。每次运行先重新生成文档再启动服务。
+
 ## 内置项目模板
 
 `fgo init --template <name>` 从内嵌模板生成项目，`fgo init --list-templates` 列出模板：
@@ -113,6 +153,8 @@ fgo [--root dir] [--itsmygo dir] [--gengo dir] [-v] <command> [args]
 | `library` | `go.mod`、`lib.fgo`、`lib_test.fgo`、`fgo.json`、`.gitignore` |
 
 模板文件已存在时保留不覆盖；`--module` 用于替换模块路径，`library` 的包名由模块路径最后一段清洗得到。
+
+两个模板都会生成或补齐 `.gitignore`：默认忽略 `.gengo/` 和 `.fgo/*`（`minimal` 还忽略 `/app`），并保留 `.fgo/fgoflags` 与 `.fgo/itsmygo/`。因此 `.fgo/docs/` 等生成产物不会进入版本库。
 
 ## go tool 与全局安装
 

@@ -120,7 +120,7 @@ func (a *App) commandInit(args []string) int {
 	}
 	flagsPath := filepath.Join(flagsDir, "fgoflags")
 	if _, err := os.Stat(flagsPath); os.IsNotExist(err) {
-		if err := os.WriteFile(flagsPath, []byte("{\n  \"mode\": \"wild\"\n}\n"), 0o644); err != nil { // default project mode
+		if err := os.WriteFile(flagsPath, []byte("{\n  \"mode\": \"wild\",\n  \"language\": \"chs\"\n}\n"), 0o644); err != nil { // default project mode and language
 			return a.fail(err)
 		}
 		fmt.Fprintf(a.Stdout, "created %s\n", flagsPath)

@@ -10,19 +10,21 @@
 
 ```json
 {
-  "mode": "pure"
+  "mode": "pure",
+  "language": "chs"
 }
 ```
 
 - 字段名为 `mode`，也兼容别名 `level`；两者同时出现时必须一致。
 - 文件不存在、内容为空或未指定值时默认 `wild`。
-- 非法 JSON、未知模式或冲突配置会在转译时直接报错。
-- `fgo init` 会生成默认 `.fgo/fgoflags`（`{"mode":"wild"}`）。
+- `language` 是界面语言：`chs` 为简体中文（默认），`en` 为英文；当前用于生成的 apidoc 界面和 apidoc 提示文字，Go 文档内容本身不翻译。
+- 非法 JSON、未知模式、非法语言值或冲突配置会在转译时直接报错。
+- `fgo init` 会生成默认 `.fgo/fgoflags`（`{"mode":"wild","language":"chs"}`）。
 
 | 模式 | 行为 |
 |---|---|
 | `wild` | 野路子模式（默认，现状）：FGO 与 Go 写法可混用；Go 原版包名/成员名、原生导入、raw block 等都按原行为处理，不产生模式警告。 |
-| `pure` | 纯 FGO 模式：严格要求使用 FGO 语法，不允许 Go 原生导入、原版 Go 命名等 Go 特性；itsmygo 只生成带明确 FGO 命名规则的包装导出。 |
+| `pure` | **「纯」**模式：严格要求使用 FGO 语法，不允许 Go 原生导入、原版 Go 命名等 Go 特性；itsmygo 只生成带明确 FGO 命名规则的包装导出。 |
 | `learner` | Go 学习者过渡模式：保留 FGO 兜底行为，但把使用 Go 时需要注意/会遇到的问题在翻译期作为警告列出，不影响构建和运行。 |
 
 ### `pure` 模式限制
@@ -30,7 +32,8 @@
 - 只允许 FGO 形式导入，如 `import { Format, Text }`；拒绝原生 `import "fmt"`、原生 Go 导入别名、分组原生导入，以及 import 列表中的原生路径 `@"path"` 或字符串路径。支持 FGO 形式别名 `import { Format as F }`，正式导入项之间必须用逗号分隔。
 - 要求 FGO 长关键字 `function` / `channel`；出现 Go 的 `func` / `chan` 会报错。
 - 拒绝 Go 原版包名限定符（如 `fmt`，必须使用 FGO 包名 `Format` 或显式 FGO 别名）和 Go 原版成员名（如 `Format.Println`、`fmt.Println`，必须使用 `Format.PrintLine` 等 FGO 正式名）。
-- 包装包只导出有明确 itsmygo FGO 命名规则的符号；没有 FGO 命名规则的原版 Go 名包装导出（如 `Format.Print`、`Format.Scan`、`Format.Stringer` 等）不会生成，也不能在纯 FGO 代码中使用。
+- class 方法内只允许用 `this` 指代当前对象，不能写 `self`；方法普通代码和模板字符串插值中的 `self` 都会被拒绝。`wild`/`learner` 同时接受 `this` 与 `self`，其中 `learner` 使用 `self` 会警告。
+- 包装包只导出有明确 itsmygo FGO 命名规则的符号；没有 FGO 命名规则的原版 Go 名包装导出（如 `Format.Print`、`Format.Stringer` 等）不会生成，也不能在**「纯」**模式的 FGO 代码中使用。
 - 遇到 `@`...`` Go 原生块时**仅在翻译期产生警告**，不会被拒绝；原样块仍会被保留并参与编译，警告通过 `fgo: warning:` 输出。
 - 其余 FGO 语法（`let`、`catch`、`throws`、模板字符串、`??`、三元表达式等）仍可用。
 
@@ -46,6 +49,7 @@
 - `out` 等价于 Go 的显式 `&address` 传参；
 - `null` 对应 Go `nil`，只适用于可空类型；
 - `from` / `class` 等 FGO 语法糖与 Go 泛型/结构体/接口写法的差异；
+- class 方法内用 `self` 指代当前对象（`pure` 只接受 `this`）；
 - 模板字符串插值需要显式转换（FGO 使用 fmt 转换）；
 - `??` 与三元表达式会被降级为 if 语句；
 - `throws` 自动补 `nil`、自动补裸 `return`、单变量赋值静默捕获 error 等兜底行为。

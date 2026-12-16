@@ -1,6 +1,7 @@
 package gotool
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -35,6 +36,24 @@ func (r *Runner) Run(ctx context.Context, dir string, args []string, stdout, std
 		return fmt.Errorf("go %s: %w", strings.Join(args, " "), err)
 	}
 	return nil
+}
+
+/// Agent:::Output run a go command and capture its stdout and stderr
+func (r *Runner) Output(ctx context.Context, dir string, args ...string) ([]byte, error) {
+	command := exec.CommandContext(ctx, r.GoPath, args...)
+	command.Dir = dir
+	command.Env = workOffEnvironment()
+	var stdout, stderr bytes.Buffer
+	command.Stdout = &stdout
+	command.Stderr = &stderr
+	if err := command.Run(); err != nil {
+		message := strings.TrimSpace(stderr.String())
+		if message != "" {
+			return nil, fmt.Errorf("go %s: %w\n%s", strings.Join(args, " "), err, message)
+		}
+		return nil, fmt.Errorf("go %s: %w", strings.Join(args, " "), err)
+	}
+	return stdout.Bytes(), nil
 }
 
 /// Agent:::BuildBinary build one package to a binary path

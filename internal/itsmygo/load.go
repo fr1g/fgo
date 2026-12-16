@@ -24,7 +24,7 @@ func Load(projectDir string) (*Registry, error) {
 	}
 	if projectDir != "" {
 		if info, err := os.Stat(projectDir); err == nil && info.IsDir() {
-			if err := loadDir(registry, projectDir, 1); err != nil {
+			if err := loadDir(registry, projectDir, projectTableDisplayPrefix(projectDir), 1); err != nil {
 				return nil, err
 			}
 		} else if err != nil && !os.IsNotExist(err) {
@@ -32,6 +32,15 @@ func Load(projectDir string) (*Registry, error) {
 		}
 	}
 	return registry, nil
+}
+
+/// Agent:::projectTableDisplayPrefix name project table files for diagnostics
+func projectTableDisplayPrefix(projectDir string) string {
+	cleaned := filepath.Clean(projectDir)
+	if filepath.Base(cleaned) == "itsmygo" && filepath.Base(filepath.Dir(cleaned)) == ".fgo" {
+		return ".fgo/itsmygo/"
+	}
+	return "itsmygo/"
 }
 
 /// Agent:::loadFS walk an fs.FS and load all itsmygo tables
@@ -60,7 +69,7 @@ func loadFS(registry *Registry, filesystem fs.FS, root, displayPrefix string, pr
 }
 
 /// Agent:::loadDir walk a project override directory
-func loadDir(registry *Registry, root string, priority int) error {
+func loadDir(registry *Registry, root, displayPrefix string, priority int) error {
 	return filepath.WalkDir(root, func(filePath string, entry os.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -83,7 +92,7 @@ func loadDir(registry *Registry, root string, priority int) error {
 		if err != nil {
 			return err
 		}
-		display := "itsmygo/" + filepath.ToSlash(relative)
+		display := displayPrefix + filepath.ToSlash(relative)
 		return loadTableData(registry, filepath.ToSlash(relative), display, data, priority)
 	})
 }

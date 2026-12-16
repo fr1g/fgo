@@ -2,6 +2,10 @@
 
 下面的片段都是完整的 `main` 包，可以放进 `.fgo` 文件直接运行（需要先在项目中准备好 `go.mod` 和 `fgo.json`）。
 
+::: warning 关于模式
+这些示例沿用 `wild` 的写法：有的用 Go 原生 `import`，却调用 FGO 正式成员名。它们不能原样放进 `pure` 项目。**「纯」**模式需要 FGO 导入和明确的成员规则，见[标准库映射](/guide/stdlib)与[实践教程](/guide/tutorial/)。
+:::
+
 ## Hello
 
 ```fgo
@@ -99,29 +103,33 @@ function main() {
 
 ## 仓库内示例
 
+与[实践教程](/guide/tutorial/)逐章对应的独立项目位于 `example/doc-startup/`：
+
 ```text
-examples/hello/      raw block、catch/predict、标准库映射
-examples/formal/     类型、解构、结构体、using
-examples/predict/    predict 捕获 panic
-demo/                最小 go tool 示例
+example/doc-startup/01-hello-world/
+example/doc-startup/02-standard-input/
+example/doc-startup/02-standard-input-scan/
+example/doc-startup/02-standard-input-scan-go/
+example/doc-startup/03-functions/
+example/doc-startup/04-site-config/
+example/doc-startup/05-check-config/
+example/doc-startup/06-http-server/
+example/doc-startup/07-web-page/
+example/doc-startup/08-final-server/
 ```
 
-运行：
+第 1 到第 8 章各是一个独立 FGO 项目，已经配置好 `go tool`，在仓库根运行：
 
 ```bash
-cd examples/formal
+cd example/doc-startup/01-hello-world
 go tool fgo run .
 
-cd examples/predict
-go tool fgo run .
-
-cd demo
+cd ../08-final-server
 go tool fgo run .
 ```
 
-`examples/hello` 没有声明 `tool` 指令，使用全局安装的 `fgo` 运行：
+也可以使用全局安装的 `fgo run .`。第 7、8 章的样式由 Tailwind CSS Play CDN 提供，预览样式需要网络。
 
-```bash
-cd examples/hello
-fgo run .
-```
+`02-standard-input-scan/` 是第 2 章的 `Format.Scan` + `out` 扩展 FGO 项目；`02-standard-input-scan-go/` 是同一过程的普通 Go 对照程序，使用 `go run .` 运行。
+
+每个示例项目都带有对应的 `.gitignore`：忽略 `.gengo/`、`/app` 以及 `.fgo/*`，并保留 `.fgo/fgoflags` 和 `.fgo/itsmygo/`。

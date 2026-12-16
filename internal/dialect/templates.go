@@ -9,6 +9,8 @@ import (
 	"go/token"
 	"strconv"
 	"strings"
+
+	"github.com/fr1g/fgo/internal/fgoflags"
 )
 
 // templateLiteral is one $`...` string captured before Go preprocessing.
@@ -93,6 +95,9 @@ type templateExpander struct {
 	fset              *token.FileSet
 	file              *token.File
 	alias             string
+	sprintMember      string
+	mode              fgoflags.Mode
+	warnings          *[]string
 	templates         map[string]templateLiteral
 	scopes            []map[string]bool
 	edits             []Edit
@@ -101,10 +106,13 @@ type templateExpander struct {
 	expanded          int
 	usedNames         map[string]bool
 	stringTempCounter int
+	receiverName      string
+	currentLiteralPos token.Pos
+	templateErr       error
 }
 
 /// Agent:::expandTemplateLiterals substitute declared variables in captured templates
-func expandTemplateLiterals(filename string, source []byte, templates []templateLiteral) ([]byte, error) {
+func expandTemplateLiterals(filename string, source []byte, templates []templateLiteral, mode fgoflags.Mode, warnings *[]string) ([]byte, error) {
 	if len(templates) == 0 {
 		return source, nil
 	}
@@ -114,13 +122,21 @@ func expandTemplateLiterals(filename string, source []byte, templates []template
 		return nil, fmt.Errorf("parse prepared source for templates: %w", err)
 	}
 	fgoAlias := ""
+	sprintMember := "Sprint"
 	for _, spec := range file.Imports {
 		importPath, unquoteErr := strconv.Unquote(spec.Path.Value)
 		if unquoteErr != nil || importPath != "fmt" {
 			continue
 		}
+		if mode == fgoflags.ModePure {
+			sprintMember = "FormatValue"
+		}
 		if spec.Name == nil {
-			fgoAlias = "fmt"
+			if mode == fgoflags.ModePure {
+				fgoAlias = "Format"
+			} else {
+				fgoAlias = "fmt"
+			}
 			break
 		}
 		if spec.Name.Name != "_" && spec.Name.Name != "." {
@@ -132,12 +148,18 @@ func expandTemplateLiterals(filename string, source []byte, templates []template
 	if injectAlias {
 		fgoAlias = chooseTemplateAlias(source)
 	}
+	if mode == fgoflags.ModePure {
+		sprintMember = "FormatValue"
+	}
 	expander := &templateExpander{
 		filename:       filename,
 		source:         source,
 		fset:           fset,
 		file:           fset.File(file.Package),
 		alias:          fgoAlias,
+		sprintMember:   sprintMember,
+		mode:           mode,
+		warnings:       warnings,
 		injectFmtAlias: injectAlias,
 		templates:      make(map[string]templateLiteral, len(templates)),
 		usedNames:      make(map[string]bool),
@@ -176,6 +198,9 @@ func expandTemplateLiterals(filename string, source []byte, templates []template
 		}
 	}
 	expander.popScope()
+	if expander.templateErr != nil {
+		return nil, expander.templateErr
+	}
 	if expander.expanded != len(templates) {
 		return nil, fmt.Errorf("%s: %d of %d template literals were not expanded", filename, expander.expanded, len(templates))
 	}
@@ -236,6 +261,17 @@ func (e *templateExpander) visitFuncDecl(declaration *ast.FuncDecl) {
 	if declaration == nil {
 		return
 	}
+	previousReceiver := e.receiverName
+	e.receiverName = ""
+	if declaration.Recv != nil {
+		for _, field := range declaration.Recv.List {
+			for _, name := range field.Names {
+				if name.Name == "self" || name.Name == "this" {
+					e.receiverName = name.Name
+				}
+			}
+		}
+	}
 	e.pushScope()
 	e.declareFieldList(declaration.Recv)
 	e.declareFieldList(declaration.Type.Params)
@@ -244,6 +280,7 @@ func (e *templateExpander) visitFuncDecl(declaration *ast.FuncDecl) {
 		e.visitBlock(declaration.Body)
 	}
 	e.popScope()
+	e.receiverName = previousReceiver
 }
 
 /// Agent:::visitFuncLit enter a function literal and its scope
@@ -442,6 +479,7 @@ func (e *templateExpander) visitExpr(expr ast.Expr) {
 
 /// Agent:::expandTemplateLiteral replace one placeholder literal with its expression
 func (e *templateExpander) expandTemplateLiteral(literal *ast.BasicLit, template templateLiteral) {
+	e.currentLiteralPos = literal.Pos()
 	expression, substituted := e.buildTemplateExpression(template.Content)
 	if substituted && e.injectFmtAlias {
 		e.needAlias = true
@@ -471,6 +509,7 @@ func (e *templateExpander) buildTemplateExpression(content string) (string, bool
 				break
 			}
 			raw := content[index+2 : rawEnd]
+			raw = e.rewriteReceiverAliases(raw)
 			complex, valid := e.classifyTemplateInterpolation(raw)
 			if valid {
 				flushLiteral()
@@ -504,7 +543,7 @@ func (e *templateExpander) buildTemplateExpression(content string) (string, bool
 			if part.literal {
 				pieces = append(pieces, "`"+part.text+"`")
 			} else {
-				pieces = append(pieces, e.alias+".Sprint("+part.text+")")
+				pieces = append(pieces, e.alias+"."+e.sprintMember+"("+part.text+")")
 			}
 		}
 		return strings.Join(pieces, " + "), true
@@ -525,7 +564,7 @@ func (e *templateExpander) buildTemplateExpression(content string) (string, bool
 		if part.literal {
 			pieces = append(pieces, "`"+part.text+"`")
 		} else {
-			pieces = append(pieces, e.alias+".Sprint("+temps[index]+")")
+			pieces = append(pieces, e.alias+"."+e.sprintMember+"("+temps[index]+")")
 		}
 	}
 	body.WriteString("return " + strings.Join(pieces, " + ") + " }()")
@@ -573,6 +612,9 @@ func scanTemplateInterpolation(content string, start int) (int, int, bool) {
 /// Agent:::classifyTemplateInterpolation validate an interpolation expression
 func (e *templateExpander) classifyTemplateInterpolation(raw string) (bool, bool) {
 	if raw == "" || strings.TrimSpace(raw) == "" || strings.TrimSpace(raw) != raw {
+		return false, false
+	}
+	if e.templateErr != nil {
 		return false, false
 	}
 	if isValidTemplateVariable(raw) && e.isDeclared(raw) {
@@ -644,4 +686,75 @@ func (e *templateExpander) nextStringInsertTempName() string {
 /// Agent:::isValidTemplateVariable report whether a template name is an identifier
 func isValidTemplateVariable(name string) bool {
 	return name != "_" && token.IsIdentifier(name)
+}
+
+// receiverAliasToken is one receiver keyword occurrence inside a template expression.
+type receiverAliasToken struct {
+	name  string
+	start int
+	end   int
+}
+
+/// Agent:::scanReceiverAliases find receiver keyword identifiers in an expression
+func scanReceiverAliases(raw string) []receiverAliasToken {
+	fset := token.NewFileSet()
+	file := fset.AddFile("template-expression", -1, len(raw))
+	var lexer scanner.Scanner
+	lexer.Init(file, []byte(raw), func(token.Position, string) {}, 0)
+	found := make([]receiverAliasToken, 0)
+	previous := token.ILLEGAL
+	for {
+		pos, tok, lit := lexer.Scan()
+		if tok == token.EOF {
+			break
+		}
+		if tok == token.IDENT && (lit == "self" || lit == "this") && previous != token.PERIOD {
+			start := file.Offset(pos)
+			found = append(found, receiverAliasToken{name: lit, start: start, end: start + len(lit)})
+		}
+		previous = tok
+	}
+	return found
+}
+
+/// Agent:::rewriteReceiverAliases normalize receiver keywords in a template expression
+func (e *templateExpander) rewriteReceiverAliases(raw string) string {
+	if e.receiverName == "" || (e.mode == fgoflags.ModePure && e.receiverName != "this") {
+		return raw
+	}
+	occurrences := scanReceiverAliases(raw)
+	if len(occurrences) == 0 {
+		return raw
+	}
+	edits := make([]Edit, 0)
+	for _, occurrence := range occurrences {
+		if occurrence.name == "self" {
+			if e.mode == fgoflags.ModePure {
+				e.setTemplateReceiverError()
+				continue
+			}
+			if e.mode == fgoflags.ModeLearner && e.warnings != nil {
+				location := e.fset.Position(e.currentLiteralPos)
+				*e.warnings = append(*e.warnings, fmt.Sprintf("%s:%d:%d: learner mode: self refers to the current object inside a template; pure mode only accepts this", e.filename, location.Line, location.Column))
+			}
+		}
+		if occurrence.name != e.receiverName {
+			edits = append(edits, Edit{Start: occurrence.start, End: occurrence.end, Replace: []byte(e.receiverName)})
+		}
+	}
+	return string(applyEdits([]byte(raw), edits))
+}
+
+/// Agent:::setTemplateReceiverError report self disabled inside a template
+func (e *templateExpander) setTemplateReceiverError() {
+	if e.templateErr != nil {
+		return
+	}
+	location := e.fset.Position(e.currentLiteralPos)
+	e.templateErr = &Error{
+		File:   e.filename,
+		Line:   location.Line,
+		Column: location.Column,
+		Msg:    "pure mode: self is disabled; use \"this\" to refer to the current object",
+	}
 }

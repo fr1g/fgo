@@ -167,6 +167,46 @@ type Holder<T: (Box<int>)> struct{}
 
 无括号 `>>` 会报错，提示加括号。
 
+### `alike` 类型集合
+
+Go 类型约束里的 `~T` 在 FGO 中写成 `alike T`，并可使用后缀数组写法：
+
+```fgo
+type Number interface {
+    alike int | alike float64
+}
+
+type Slice interface {
+    alike int/[] | alike string/[]
+}
+```
+
+生成：
+
+```go
+type Number interface {
+    ~int | ~float64
+}
+
+type Slice interface {
+    ~[]int | ~[]string
+}
+```
+
+`alike` 也可以直接用在泛型参数约束中，例如 `<T: alike int | alike string>`；原来的 `~` 写法继续兼容。
+
+### `callback` 函数类型
+
+在参数和类型位置可以用 `callback(type...)` 表示 Go 的 `func(type...)`：
+
+```fgo
+function register(callback(string, int) done) {
+    _ = done
+}
+```
+
+生成 `func register(done func(string, int))`。它最常用于 `async function` 的签名，也可以单独作为函数类型使用。
+
 `from` 是保留前缀，不能作为变量名、字段名或选择器。
 
 ## returns

@@ -1,0 +1,160 @@
+{{$ui := .UI}}<!doctype html>
+<html lang="{{$ui.Lang}}" class="scroll-pt-20">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.ProjectName}} · {{.FGOName}} - {{$ui.Brand}}</title>
+<link rel="stylesheet" href="{{.AssetPrefix}}style.css">
+</head>
+<body class="min-h-screen bg-fgo-bg text-fgo-text antialiased">
+<header class="fixed inset-x-0 top-0 z-50 h-14 border-b border-white/10 bg-fgo-header px-4 text-sm text-white shadow-sm sm:px-6">
+  <div class="mx-auto flex h-full max-w-[68rem] items-center justify-between gap-4">
+    <div class="flex min-w-0 items-center gap-4">
+      <a href="{{.IndexHref}}" class="shrink-0 text-fgo-header-link no-underline hover:text-white">{{$ui.BackLink}}</a>
+      <span class="hidden truncate font-semibold tracking-wide sm:inline">{{$ui.Brand}}</span>
+    </div>
+    <div class="flex min-w-0 items-center gap-4">
+      <a href="https://fgo.vot.moe/" target="_blank" rel="noopener noreferrer" class="shrink-0 text-fgo-header-link underline underline-offset-2 hover:text-white">{{$ui.SyntaxDocsLink}}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false" style="vertical-align: -0.125em; margin-left: 0.25em"><path d="M9 4L4 4L4 20L20 20L20 15" stroke="currentColor" stroke-linecap="square" stroke-width="2"/><path d="M19.25 4.75L12 12M14 4H20L20 10" stroke="currentColor" stroke-linecap="square" stroke-width="2"/></svg></a>
+      <span class="min-w-0 truncate text-fgo-header-link" title="{{$ui.ProjectLabel}}{{.ProjectName}}">{{$ui.ProjectLabel}}{{.ProjectName}}</span>
+    </div>
+  </div>
+</header>
+<main class="mx-auto max-w-[68rem] px-4 pb-12 pt-20 sm:px-6">
+  <header class="mb-5 rounded-lg border border-fgo-line bg-fgo-panel p-5 sm:p-6">
+    <h1 class="mb-1 text-3xl font-bold tracking-tight">{{.FGOName}}</h1>
+    <p class="mb-3 text-fgo-muted">{{$ui.GoPackage}} <code>{{.GoName}}</code> · {{$ui.ImportPath}} <code>{{.ImportPath}}</code></p>
+    <dl class="mb-3 flex flex-wrap gap-x-6 gap-y-2">
+      <div class="flex gap-1.5"><dt class="text-fgo-muted">{{$ui.GoToolchain}}</dt><dd>{{.GoVersion}}</dd></div>
+      <div class="flex gap-1.5"><dt class="text-fgo-muted">{{$ui.Generator}}</dt><dd>fgo {{.GeneratorVersion}}</dd></div>
+      <div class="flex gap-1.5"><dt class="text-fgo-muted">{{$ui.PackageMapping}}</dt><dd><code>{{.PackageRuleText}}</code>{{if .PackageRuleSource}} <span class="text-xs text-fgo-muted">{{.PackageRuleSource}}</span>{{end}}</dd></div>
+      <div class="flex gap-1.5"><dt class="text-fgo-muted">{{$ui.APICount}}</dt><dd>{{.SymbolCount}}</dd></div>
+    </dl>
+    <p class="rounded border-l-[3px] border-fgo-notice-line bg-fgo-notice px-3 py-2 text-sm"><strong>{{$ui.SourceNoteLabel}}</strong>{{.SourceNote}}</p>
+  </header>
+
+  <nav class="my-4 flex flex-wrap gap-3 rounded-md border border-fgo-line bg-fgo-panel px-3 py-2.5 text-sm" aria-label="{{$ui.TOCLabel}}">
+    {{if .Functions}}<a href="#functions">{{$ui.Functions}}</a>{{end}}
+    {{if .Types}}<a href="#types">{{$ui.Types}}</a>{{end}}
+    {{if .Constants}}<a href="#constants">{{$ui.Constants}}</a>{{end}}
+    {{if .Variables}}<a href="#variables">{{$ui.Variables}}</a>{{end}}
+    <a href="#overloads">{{$ui.Overloads}}</a>
+  </nav>
+
+  {{if .PackageDoc}}<section class="my-4 scroll-mt-20 rounded-r-md border-l-[3px] border-fgo-accent bg-fgo-official px-4 pb-2 pt-1">
+    <span class="inline-block whitespace-nowrap rounded-full border border-fgo-official-line bg-fgo-official px-2 py-0.5 text-xs font-semibold text-fgo-badge-text">{{.DocSourceLabel}}</span>
+    <h2 class="mb-2 mt-2 text-2xl font-bold">{{$ui.PackageDoc}}</h2>
+    <div class="doc-content">{{.PackageDoc}}</div>
+  </section>{{end}}
+
+  {{if .PackageExamples}}<section class="my-4 scroll-mt-20 space-y-4">
+    <h2 class="mb-3 border-b-2 border-fgo-line pb-1.5 text-2xl font-bold">{{$ui.PackageExamples}}</h2>
+    {{range .PackageExamples}}<div class="rounded-lg border border-fgo-line bg-fgo-panel p-4">
+      <h3 class="mb-1 text-lg font-bold">{{.Name}} <span class="inline-block whitespace-nowrap rounded-full border border-fgo-official-line bg-fgo-official px-2 py-0.5 text-xs font-semibold text-fgo-badge-text">{{$.DocSourceLabel}}</span></h3>
+      {{if .DocHTML}}<div class="doc-content my-2 rounded-r-md border-l-[3px] border-fgo-accent bg-fgo-official px-4 py-1">{{.DocHTML}}</div>{{end}}
+      <pre><code>{{highlightGo .Code}}</code></pre>
+      {{if .HasOutput}}<div class="mt-2"><span class="text-sm text-fgo-muted">{{$ui.Output}}</span><pre><code>{{.Output}}</code></pre></div>{{end}}
+      {{if .Unordered}}<p class="text-sm text-fgo-muted">{{$ui.UnorderedOutput}}</p>{{end}}
+    </div>{{end}}
+  </section>{{end}}
+
+  {{if .Functions}}<section id="functions" class="my-6 scroll-mt-20">
+    <h2 class="mb-3 border-b-2 border-fgo-line pb-1.5 text-2xl font-bold">{{$ui.Functions}}</h2>
+    {{range .Functions}}{{template "apiEntry" .}}{{end}}
+  </section>{{end}}
+
+  {{if .Types}}<section id="types" class="my-6 scroll-mt-20">
+    <h2 class="mb-3 border-b-2 border-fgo-line pb-1.5 text-2xl font-bold">{{$ui.Types}}</h2>
+    {{range .Types}}{{template "apiEntry" .}}{{end}}
+  </section>{{end}}
+
+  {{if .Constants}}<section id="constants" class="my-6 scroll-mt-20">
+    <h2 class="mb-3 border-b-2 border-fgo-line pb-1.5 text-2xl font-bold">{{$ui.Constants}}</h2>
+    {{range .Constants}}{{template "apiEntry" .}}{{end}}
+  </section>{{end}}
+
+  {{if .Variables}}<section id="variables" class="my-6 scroll-mt-20">
+    <h2 class="mb-3 border-b-2 border-fgo-line pb-1.5 text-2xl font-bold">{{$ui.Variables}}</h2>
+    {{range .Variables}}{{template "apiEntry" .}}{{end}}
+  </section>{{end}}
+
+  <section id="overloads" class="my-6 scroll-mt-20">
+    <h2 class="mb-3 border-b-2 border-fgo-line pb-1.5 text-2xl font-bold">{{$ui.Overloads}}</h2>
+    <p class="mb-3 text-sm text-fgo-muted">{{$ui.OverloadIntro}}</p>
+    {{if .Overloads}}{{range .Overloads}}
+    <div class="my-3 scroll-mt-20 rounded-lg border border-fgo-line bg-fgo-panel p-4" id="{{.Anchor}}">
+      <h3 class="mb-1 text-lg font-bold"><code>{{.Name}}</code></h3>
+      <ul class="mt-2 space-y-2">
+        {{range .Declarations}}<li class="border-t border-fgo-line pt-2 first:border-t-0 first:pt-0">
+          <a href="#{{.Anchor}}"><code>{{if .Receiver}}{{.Receiver}}.{{end}}{{.FGOName}}</code></a>
+          <span class="inline-block whitespace-nowrap rounded-full bg-fgo-tag px-2 py-0.5 text-xs font-semibold text-fgo-tag-text">{{.Kind}}</span>
+          {{if ne .GoName .FGOName}}<span class="text-fgo-muted">{{$ui.GoNameHeader}} <code>{{.GoName}}</code></span>{{end}}
+          <pre><code>{{highlightGo .Signature}}</code></pre>
+        </li>{{end}}
+      </ul>
+    </div>{{end}}{{else}}<p class="text-center text-fgo-muted">{{$ui.NoOverloads}}</p>{{end}}
+  </section>
+</main>
+<footer class="py-4 text-center text-sm text-fgo-muted">{{$ui.FooterPrefix}}{{.GoVersion}}</footer>
+</body>
+</html>
+
+{{define "apiEntry"}}{{$ui := .UI}}
+<article class="my-3 scroll-mt-20 rounded-lg border border-fgo-line bg-fgo-panel p-4 sm:p-5" id="{{.Anchor}}">
+  <header>
+    <h3 class="mb-1 text-xl font-bold"><code>{{.TitleFGO}}</code> <span class="inline-block whitespace-nowrap rounded-full bg-fgo-badge px-2 py-0.5 text-xs font-semibold text-fgo-badge-text">{{.Kind}}</span></h3>
+    <p class="mb-2 text-sm text-fgo-muted">{{$ui.GoNameHeader}} <code>{{.TitleGo}}</code> · {{$ui.PackageLabel}} <code>{{.PackageFGO}}</code> <span>(Go: <code>{{.PackageGo}}</code>)</span></p>
+  </header>
+  <table>
+    <thead><tr><th>{{$ui.GoNameHeader}}</th><th>{{$ui.FGONameHeader}}</th><th>{{$ui.FGOAliasesHeader}}</th><th>{{$ui.MappingRuleHeader}}</th></tr></thead>
+    <tbody>
+    {{range .Names}}<tr>
+      <td><code>{{.GoName}}</code></td>
+      <td><code>{{.FGOName}}</code></td>
+      <td>{{if .Aliases}}{{range $index, $alias := .Aliases}}{{if $index}}, {{end}}<code>{{$alias}}</code>{{end}}{{else}}—{{end}}</td>
+      <td>{{if .Rules}}{{range $index, $rule := .Rules}}{{if $index}}<br>{{end}}<code>{{$rule.Text}}</code> <span class="text-xs text-fgo-muted">{{$rule.Source}}</span>{{end}}{{else}}{{.Note}}{{end}}</td>
+    </tr>{{end}}
+    </tbody>
+  </table>
+  {{if .Signatures}}{{range .Signatures}}
+  <div class="mt-3">
+    <h4 class="mb-1 font-semibold">{{$ui.GoDeclaration}}</h4>
+    <pre><code>{{highlightGo .Code}}</code></pre>
+    {{if .TypeParams}}<div class="mt-3"><h4 class="mb-1 font-semibold">{{$ui.TypeParameters}}</h4>
+      <table><thead><tr><th>{{$ui.NameHeader}}</th><th>{{$ui.TypeConstraintHeader}}</th></tr></thead><tbody>
+      {{range .TypeParams}}<tr><td>{{if .Name}}<code>{{.Name}}</code>{{else}}—{{end}}</td><td><code>{{.Type}}</code></td></tr>{{end}}
+      </tbody></table></div>{{end}}
+    <div class="mt-3 grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+      <div><h4 class="mb-1 font-semibold">{{$ui.Parameters}}</h4>
+        <table><thead><tr><th>{{$ui.NameHeader}}</th><th>{{$ui.TypeHeader}}</th></tr></thead><tbody>
+        {{if .Params}}{{range .Params}}<tr><td>{{if .Name}}<code>{{.Name}}</code>{{else}}—{{end}}</td><td><code>{{.Type}}</code>{{if .Variadic}} <span class="inline-block whitespace-nowrap rounded-full bg-fgo-tag px-2 py-0.5 text-xs font-semibold text-fgo-tag-text">{{$ui.Variadic}}</span>{{end}}</td></tr>{{end}}{{else}}<tr><td colspan="2" class="text-center text-fgo-muted">{{$ui.None}}</td></tr>{{end}}
+        </tbody></table>
+      </div>
+      <div><h4 class="mb-1 font-semibold">{{$ui.Results}}</h4>
+        <table><thead><tr><th>{{$ui.NameHeader}}</th><th>{{$ui.TypeHeader}}</th></tr></thead><tbody>
+        {{if .Results}}{{range .Results}}<tr><td>{{if .Name}}<code>{{.Name}}</code>{{else}}—{{end}}</td><td><code>{{.Type}}</code>{{if .Variadic}} <span class="inline-block whitespace-nowrap rounded-full bg-fgo-tag px-2 py-0.5 text-xs font-semibold text-fgo-tag-text">{{$ui.Variadic}}</span>{{end}}</td></tr>{{end}}{{else}}<tr><td colspan="2" class="text-center text-fgo-muted">{{$ui.None}}</td></tr>{{end}}
+        </tbody></table>
+      </div>
+    </div>
+  </div>
+  {{end}}
+  <p class="mt-3 text-sm"><span class="mr-1.5 font-semibold">{{$ui.OverloadLabel}}</span>{{if .OverloadCount}}{{$ui.OverloadCountPrefix}}{{.OverloadCount}}{{$ui.OverloadCountSuffix}}<a href="#{{.OverloadAnchor}}">{{$ui.Overloads}}</a>{{$ui.OverloadCountEnd}}{{else}}{{$ui.NoOverloadNote}}{{end}}</p>
+  {{end}}
+  {{if .DeclCode}}<div class="mt-3"><h4 class="mb-1 font-semibold">{{$ui.GoDeclaration}}</h4><pre><code>{{highlightGo .DeclCode}}</code></pre></div>{{end}}
+  {{if .DocHTML}}<section class="my-3 rounded-r-md border-l-[3px] border-fgo-accent bg-fgo-official px-4 py-1">
+    <span class="inline-block whitespace-nowrap rounded-full border border-fgo-official-line bg-fgo-official px-2 py-0.5 text-xs font-semibold text-fgo-badge-text">{{.DocSourceLabel}}</span>
+    <div class="doc-content">{{.DocHTML}}</div>
+  </section>{{end}}
+  {{if .Examples}}<section class="mt-3">
+    <h4 class="mb-1 font-semibold">{{$ui.UsageExamples}}</h4>
+    {{range .Examples}}<div class="mt-2 border-t border-dashed border-fgo-line pt-2">
+      <h5 class="mb-1 font-semibold">{{.Name}} <span class="inline-block whitespace-nowrap rounded-full border border-fgo-official-line bg-fgo-official px-2 py-0.5 text-xs font-semibold text-fgo-badge-text">{{$.DocSourceLabel}}</span></h5>
+      {{if .DocHTML}}<div class="doc-content my-2 rounded-r-md border-l-[3px] border-fgo-accent bg-fgo-official px-4 py-1">{{.DocHTML}}</div>{{end}}
+      <pre><code>{{highlightGo .Code}}</code></pre>
+      {{if .HasOutput}}<div class="mt-2"><span class="text-sm text-fgo-muted">{{$ui.Output}}</span><pre><code>{{.Output}}</code></pre></div>{{end}}
+      {{if .Unordered}}<p class="text-sm text-fgo-muted">{{$ui.UnorderedOutput}}</p>{{end}}
+    </div>{{end}}
+  </section>{{end}}
+  {{if .Constructors}}<section class="mt-3 border-l-2 border-fgo-line pl-4"><h4 class="mb-1 font-semibold">{{$ui.Constructors}}</h4>{{range .Constructors}}{{template "apiEntry" .}}{{end}}</section>{{end}}
+  {{if .Methods}}<section class="mt-3 border-l-2 border-fgo-line pl-4"><h4 class="mb-1 font-semibold">{{$ui.Methods}}</h4>{{range .Methods}}{{template "apiEntry" .}}{{end}}</section>{{end}}
+</article>
+{{end}}

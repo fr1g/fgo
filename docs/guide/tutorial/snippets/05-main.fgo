@@ -1,0 +1,45 @@
+package main
+
+import {
+    Format
+}
+
+type SiteConfig struct {
+    Address: string
+    Directory: string
+}
+
+function defaultSiteConfig() returns (config: SiteConfig) {
+    config = SiteConfig{
+        Address: "localhost:8080",
+        Directory: "web",
+    }
+    return
+}
+
+function canServe(config: SiteConfig) returns (ready: bool) { // [!code ++]
+    if config.Directory == "" { // [!code ++]
+        ready = false // [!code ++]
+    } else { // [!code ++]
+        ready = true // [!code ++]
+    } // [!code ++]
+    return // [!code ++]
+} // [!code ++]
+ // [!code ++]
+function startupMessage(config: SiteConfig, ready: bool) returns (message: string) { // [!code ++]
+    if ready { // [!code ++]
+        message = "正在提供目录 " + config.Directory + "：http://" + config.Address + "/" // [!code ++]
+    } else { // [!code ++]
+        message = "未设置站点目录，服务不会启动" // [!code ++]
+    } // [!code ++]
+    return // [!code ++]
+} // [!code ++]
+ // [!code ++]
+function main() {
+    let config = defaultSiteConfig()
+    Format.PrintLine("站点地址：" + config.Address) // [!code --]
+    Format.PrintLine("站点目录：" + config.Directory) // [!code --]
+    let ready = canServe(config) // [!code ++]
+    let message = startupMessage(config, ready) // [!code ++]
+    Format.PrintLine(message) // [!code ++]
+}

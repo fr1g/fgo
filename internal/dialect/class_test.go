@@ -1,8 +1,12 @@
 package dialect
 
 import (
+	"go/parser"
+	"go/token"
 	"strings"
 	"testing"
+
+	"github.com/fr1g/fgo/internal/fgoflags"
 )
 
 /// Agent:::TestFakeClass translate classes, constructors and commandspell
@@ -53,6 +57,103 @@ function main() {
 		if !strings.Contains(text, fragment) {
 			t.Errorf("prepared source does not contain %q:\n%s", fragment, text)
 		}
+	}
+}
+
+/// Agent:::TestClassReceiverKeywordsChooseByMode accept this and self by user mode
+func TestClassReceiverKeywordsChooseByMode(t *testing.T) {
+	source := []byte(`package main
+
+class Greeter {
+	Name: string
+
+	function FromThis() returns (string) {
+		return "this " + this.Name
+	}
+
+	function FromSelf() returns (string) {
+		return "self " + self.Name
+	}
+
+	function Both() returns (string) {
+		return $` + "`" + `${this.Name}/${self.Name}` + "`" + `
+	}
+}
+`)
+	for _, mode := range []fgoflags.Mode{fgoflags.ModeWild, fgoflags.ModeLearner} {
+		t.Run(string(mode), func(t *testing.T) {
+			prepared, err := PrepareWithOptions("main.fgo", source, PrepareOptions{Mode: mode})
+			if err != nil {
+				t.Fatalf("Prepare %s: %v", mode, err)
+			}
+			text := string(prepared.Source)
+			for _, expected := range []string{
+				"func (self *Greeter) FromThis()",
+				"func (self *Greeter) FromSelf()",
+				"self.Name",
+			} {
+				if !strings.Contains(text, expected) {
+					t.Errorf("%s source does not contain %q:\n%s", mode, expected, text)
+				}
+			}
+			if strings.Contains(text, "this.Name") {
+				t.Errorf("%s source still contains this receiver reference:\n%s", mode, text)
+			}
+			if _, err := parser.ParseFile(token.NewFileSet(), "main.fgo", prepared.Source, 0); err != nil {
+				t.Fatalf("%s generated Go does not parse: %v\n%s", mode, err, text)
+			}
+			if mode == fgoflags.ModeLearner {
+				joined := strings.Join(prepared.Warnings, "\n")
+				for _, expected := range []string{"self still refers", "inside a template"} {
+					if !strings.Contains(joined, expected) {
+						t.Errorf("learner warnings missing %q:\n%s", expected, joined)
+					}
+				}
+			}
+			if mode == fgoflags.ModeWild && len(prepared.Warnings) != 0 {
+				t.Fatalf("wild mode warned: %v", prepared.Warnings)
+			}
+		})
+	}
+}
+
+/// Agent:::TestClassReceiverKeywordsPureMode allows only this
+func TestClassReceiverKeywordsPureMode(t *testing.T) {
+	valid := []byte(`package main
+
+class Greeter {
+	Name: string
+	function Greet() returns (string) {
+		return $` + "`" + `hello ${this.Name}` + "`" + `
+	}
+}
+`)
+	prepared, err := PrepareWithOptions("main.fgo", valid, PrepareOptions{Mode: fgoflags.ModePure})
+	if err != nil {
+		t.Fatalf("Prepare pure: %v", err)
+	}
+	text := string(prepared.Source)
+	for _, expected := range []string{"func (this *Greeter) Greet()", "this.Name", "FormatValue"} {
+		if !strings.Contains(text, expected) {
+			t.Fatalf("pure generated source does not contain %q:\n%s", expected, text)
+		}
+	}
+	if len(prepared.Warnings) != 0 {
+		t.Fatalf("pure mode warned: %v", prepared.Warnings)
+	}
+	for name, source := range map[string]string{
+		"body":     "package main\n\nclass Greeter {\n\tName: string\n\tfunction Greet() returns (string) {\n\t\treturn self.Name\n\t}\n}\n",
+		"template": "package main\n\nclass Greeter {\n\tName: string\n\tfunction Greet() returns (string) {\n\t\treturn $`hello ${self.Name}`\n\t}\n}\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := PrepareWithOptions("main.fgo", []byte(source), PrepareOptions{Mode: fgoflags.ModePure})
+			if err == nil {
+				t.Fatalf("pure mode accepted self in %s", name)
+			}
+			if !strings.Contains(err.Error(), "pure mode") || !strings.Contains(err.Error(), "self") {
+				t.Fatalf("unexpected pure self error: %v", err)
+			}
+		})
 	}
 }
 

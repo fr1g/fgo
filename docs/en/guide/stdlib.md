@@ -1,0 +1,116 @@
+# Standard Library Mapping
+
+FGO uses itsmygo tables to flatten standard library (and project custom package) APIs into formal names. The built-in tables cover 25 common standard library packages; see the [itsmygo mapping reference §4](/en/spec/itsmygo) for the complete mapping.
+
+## Package Names
+
+Below are common examples, not a complete list:
+
+| Go | FGO |
+|---|---|
+| `fmt` | `Format` |
+| `strings` | `String` |
+| `strconv` | `Text` |
+| `os` | `OS` |
+
+Example:
+
+```fgo
+import {
+    Format,
+    String,
+}
+
+Format.PrintLine(String.ToUpper("fgo"))
+```
+
+## Member Names
+
+Only abbreviations, odd casing, or unclear names are changed; names that already satisfy formal requirements are kept. `core.itsmygo` also defines cross-package global rules, such as `*.Println = *.PrintLine` and `*.Printf = *.PrintFormat`, so `log.PrintLine` and `log.FatalFormat` also work. Rules can also create aliases with `+=` (the original name is kept and an alias wrapper is generated; both the original name and alias work in all modes).
+
+```fgo
+fmt.Println      -> Format.PrintLine
+fmt.Sprintf      -> Format.FormatText
+fmt.FormatString -> Format.FormatString
+strconv.Atoi     -> Text.ToInteger
+strconv.Itoa     -> Text.ToString
+strconv.ParseInt -> Text.ParseInt
+strings.ToUpper  -> String.ToUpper
+os.RemoveAll     -> OS.RemoveAll
+```
+
+## Standard Input Helper
+
+`Format.ReadLine` is FGO's built-in prompt input helper; it reads one line from standard input and returns `(string, error)`:
+
+```fgo
+let input = Format.ReadLine("Please input your Code: ")
+catch input as inputError {
+    Format.PrintLine(inputError)
+}
+```
+
+An optional prompt string can be passed; it is not a member of Go's `fmt` and is available in all three user modes. See [Tutorial Chapter 2](/en/guide/tutorial/02-standard-input) for a complete runnable example.
+
+## Modes and Imports
+
+Which import forms can be written and which names can be used in source depends on the project's user mode:
+
+| Mode | Import forms | Available package and member names |
+|---|---|---|
+| `wild` | Both Go-native `import "fmt"` and FGO `import { Format }` are allowed | Both original Go names and formal FGO names are recognized |
+| `learner` | Same as `wild`, retaining fallback capability | Same as `wild`; when FGO syntax sugar is used, it hints at the corresponding Go syntax |
+| `pure` | Only FGO imports such as `import { Format }` are allowed, with `Package as Alias`; native paths are not accepted | Only names with explicit FGO naming rules are allowed; wrapper packages also export only those members |
+
+In **"Pure"** mode, the examples in the previous sections should use FGO package imports:
+
+```fgo
+import {
+    Format,
+    String,
+}
+
+Format.PrintLine(String.ToUpper("fgo"))
+```
+
+You cannot put `import "fmt"`, `@"strconv"`, or string paths in the import list of a **"Pure"** mode project, nor can you use `fmt.Println` in **"Pure"** mode. Although `learner` mode accepts Go-style fallbacks, it outputs warnings listing the differences between FGO syntax sugar and Go syntax. See [User Modes in the Dialect Specification](/en/spec/index) for the full rules of the three modes.
+
+## APIs Not in the Built-in Tables
+
+The built-in tables cover common names, not every member of every standard library package. For example, the built-in table for `net/http` only has the package name rule `http = HTTP`, with no names assigned to members like `ListenAndServe` or `FileServer`. Wrapper packages in **"Pure"** mode export only members with explicit rules, so writing `HTTP.ListenAndServe` directly is rejected.
+
+In that case, add a mapping table for the corresponding import path under the project's `.fgo/itsmygo/` to assign FGO names to the members you use, without switching back to `wild`. For example, `.fgo/itsmygo/net/http.itsmygo`:
+
+```text
+ListenAndServe = Listen
+FileServer = ServeFiles
+Dir = Directory
+```
+
+Then use the FGO names on the right in source code:
+
+```fgo
+HTTP.Listen("localhost:8080", HTTP.ServeFiles(HTTP.Directory("web")))
+```
+
+The names on the right are chosen by the project itself, not predefined by the standard library or built-in tables, so they must match the table. New names in the same package cannot conflict with existing members; for example, use `Listen` instead of `Serve` here because `net/http` already has `Serve`. See the [itsmygo mapping reference](/en/spec/itsmygo) for the project table format and loading rules, and [Tutorial Chapter 6](/en/guide/tutorial/06-http-server) for a complete runnable example.
+
+## Importing Wrappers Directly
+
+::: warning
+Generated wrappers live in `.gengo/fgo_std/...` with import path `<module>/fgo_std/...`; do not import them directly in source code.
+:::
+
+Do not write:
+
+```go
+import "example.com/app/fgo_std/fmt"
+```
+
+Note this is the generated wrapper import path; `.gengo` is only a shadow directory on disk and is not part of the import path. Wrappers should be generated by the tool.
+
+## Naming Conflicts
+
+When a new name conflicts with an existing formal name, change the new name rather than renaming an already valid API. For example, `Atoi` becomes `ToInteger` while `ParseInt` is kept; `Sprintf` becomes `FormatText` while `FormatString` is kept.
+
+FGO package names must be globally unique across all tables; an explicit import alias can distinguish original Go package names in the same package, but aliases cannot resolve duplicate FGO package names. Project tables can override built-in rules and add tables for custom packages; see the [itsmygo mapping reference](/en/spec/itsmygo) for details.

@@ -1,0 +1,4 @@
+// 本教程用到的 net/http 成员：左侧是 Go 原名，右侧是 FGO 正式名。
+ListenAndServe = Listen
+FileServer = ServeFiles
+Dir = Directory

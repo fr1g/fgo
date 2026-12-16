@@ -1,0 +1,21 @@
+package main
+
+import {
+    Format
+}
+
+function main() {
+    let name = Format.ReadLine("请输入你的名字：") // [!code --]
+    catch name as inputError { // [!code --]
+        Format.PrintLine("读取输入失败：", inputError) // [!code --]
+        return // [!code --]
+    } // [!code --]
+    Format.PrintLine("Hello, " + name + "!") // [!code --]
+    var name: string // [!code ++]
+    let count, scanErr = Format.Scan(out name) // [!code ++]
+    if scanErr != null { // [!code ++]
+        Format.PrintLine("读取输入失败：", scanErr) // [!code ++]
+        return // [!code ++]
+    } // [!code ++]
+    Format.PrintLine("读取了", count, "项：", name) // [!code ++]
+}

@@ -128,14 +128,16 @@ internal/itsmygo/builtin/net/http.itsmygo
 internal/itsmygo/builtin/path/filepath.itsmygo
 ```
 
-项目覆盖表放在项目根：
+项目覆盖表统一放在项目根的 `.fgo/itsmygo/` 下，加载时会递归扫描该目录中的所有 `.itsmygo` 文件：
 
 ```text
-<项目根>/itsmygo/core.itsmygo
-<项目根>/itsmygo/fmt.itsmygo
-<项目根>/itsmygo/strconv.itsmygo
-<项目根>/itsmygo/net/http.itsmygo
+<项目根>/.fgo/itsmygo/core.itsmygo
+<项目根>/.fgo/itsmygo/fmt.itsmygo
+<项目根>/.fgo/itsmygo/strconv.itsmygo
+<项目根>/.fgo/itsmygo/net/http.itsmygo
 ```
+
+源码中的内置预设仍位于 `internal/itsmygo/builtin/` 并通过编译内嵌加载，不随项目表目录变化，也不会因为项目表存在而改变。项目表只会在内置预设之上追加或覆盖规则。
 
 加载顺序：
 
@@ -151,14 +153,14 @@ internal/itsmygo/builtin/path/filepath.itsmygo
 
 包表规则总是优先于全局规则；要覆盖某个包的成员，写在该包自己的表里，而不是只改 `core.itsmygo`。同一左侧的冲突按优先级选择；不同左侧映射到同一最终名字时不会被优先级解决，而是直接报唯一性错误。
 
-`--itsmygo <dir>` 可以把项目覆盖表目录指到别处。
+`--itsmygo <dir>` 可以把项目覆盖表目录指到别处；未指定时默认使用 `.fgo/itsmygo/`。
 
 ### 3.1 覆盖示例
 
 只想把 `strconv.Atoi` 改成 `AsInteger`：
 
 ```text
-// <项目根>/itsmygo/strconv.itsmygo
+// <项目根>/.fgo/itsmygo/strconv.itsmygo
 strconv = Text
 Atoi = AsInteger
 ```
@@ -178,7 +180,7 @@ Atoi = ParseInt
 表路径同样镜像 import path。项目内包也可以建表：
 
 ```text
-<项目根>/itsmygo/example.com/app/lib.itsmygo
+<项目根>/.fgo/itsmygo/example.com/app/lib.itsmygo
 ```
 
 ```text
@@ -247,6 +249,7 @@ Fprint = Write
 Fprintln = WriteLine
 Scanf = ScanFormatted
 Scanln = ScanLine
+Scan = Scan
 Sscan = CollectTextParsed
 Sscanf = CollectTextFormattedParsed
 Sscanln = CollectTextLineParsed
@@ -257,7 +260,7 @@ Appendf = AppendFormatted
 Appendln = AppendLine
 ```
 
-保留：`fmt.Print`、`fmt.Scan`、`fmt.Append`、`fmt.FormatString` 等正式名。
+保留：`fmt.Print`、`fmt.Append`、`fmt.FormatString` 等正式名。`fmt.Scan` 的原名本身也符合 formal 要求，并在表中以 `Scan = Scan` 显式登记，因此**「纯」**模式可以直接使用 `Format.Scan`。
 
 注意：`Format.ReadLine` 是 FGO 内置的提示输入助手（由 wrapper 生成，不是 Go `fmt` 的成员），在三种用户模式下都可用，详见[方言规范](/spec/index)。
 

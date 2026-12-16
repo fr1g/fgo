@@ -1,0 +1,14 @@
+package main
+
+import {
+    Format
+}
+
+function main() {
+    let name = Format.ReadLine("请输入你的名字：")
+    catch name as inputError {
+        Format.PrintLine("读取输入失败：", inputError)
+        return
+    }
+    Format.PrintLine("Hello, " + name + "!")
+}

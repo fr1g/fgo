@@ -2,6 +2,7 @@ package cli
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -77,6 +78,11 @@ func TestInitLibraryTemplate(t *testing.T) {
 	}
 	if !strings.Contains(string(gitignore), ".gengo/") {
 		t.Fatalf(".gitignore does not ignore .gengo/:\n%s", gitignore)
+	}
+	for _, entry := range []string{".fgo/*", "!.fgo/fgoflags", "!.fgo/itsmygo/"} {
+		if !strings.Contains(string(gitignore), entry) {
+			t.Fatalf(".gitignore does not contain %q:\n%s", entry, gitignore)
+		}
 	}
 
 	old, err := os.Getwd()
@@ -185,6 +191,65 @@ func TestInitKeepsExistingFiles(t *testing.T) {
 	}
 	if strings.Count(string(gitignore), ".gengo/") != 1 {
 		t.Fatalf(".gitignore has duplicate entries:\n%s", gitignore)
+	}
+	for _, entry := range []string{".fgo/*", "!.fgo/fgoflags", "!.fgo/itsmygo/"} {
+		if strings.Count(string(gitignore), entry) != 1 {
+			t.Fatalf(".gitignore should contain %q exactly once:\n%s", entry, gitignore)
+		}
+	}
+}
+
+/// Agent:::TestInitGitignoreKeepsFgoUserFiles verify generated ignores keep user files
+func TestInitGitignoreKeepsFgoUserFiles(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	projectDir := filepath.Join(t.TempDir(), "demo")
+	code, _, stderr := runCli(t, "init", projectDir, "--module", "example.com/demo")
+	if code != 0 {
+		t.Fatalf("init exited %d\n%s", code, stderr)
+	}
+	for _, name := range []string{
+		".fgo/itsmygo/custom.itsmygo",
+		".fgo/docs/index.html",
+		".gengo/artifact.go",
+	} {
+		target := filepath.Join(projectDir, name)
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(target, []byte("x\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	initCommand := exec.Command("git", "init", "-q")
+	initCommand.Dir = projectDir
+	if output, err := initCommand.CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, output)
+	}
+	cases := []struct {
+		path        string
+		wantIgnored bool
+	}{
+		{".fgo/fgoflags", false},
+		{".fgo/itsmygo/custom.itsmygo", false},
+		{".fgo/docs/index.html", true},
+		{".gengo/artifact.go", true},
+	}
+	for _, testCase := range cases {
+		command := exec.Command("git", "check-ignore", "-q", testCase.path)
+		command.Dir = projectDir
+		err := command.Run()
+		ignored := err == nil
+		if err != nil {
+			exitError, ok := err.(*exec.ExitError)
+			if !ok || exitError.ExitCode() != 1 {
+				t.Fatalf("git check-ignore %s: %v", testCase.path, err)
+			}
+		}
+		if ignored != testCase.wantIgnored {
+			t.Errorf("git check-ignore %s ignored = %v, want %v", testCase.path, ignored, testCase.wantIgnored)
+		}
 	}
 }
 

@@ -29,13 +29,13 @@ var projectTemplates = []projectTemplate{
 	{
 		Name:        "minimal",
 		Description: "minimal executable FGO program",
-		Gitignore:   []string{".gengo/", "/app"},
+		Gitignore:   []string{".gengo/", "/app", ".fgo/*", "!.fgo/fgoflags", "!.fgo/itsmygo/"},
 		NextHint:    "next: cd into the project and run fgo run dev",
 	},
 	{
 		Name:        "library",
 		Description: "reusable FGO package with tests",
-		Gitignore:   []string{".gengo/"},
+		Gitignore:   []string{".gengo/", ".fgo/*", "!.fgo/fgoflags", "!.fgo/itsmygo/"},
 		NextHint:    "next: cd into the project and run fgo run test",
 	},
 }

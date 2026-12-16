@@ -69,6 +69,39 @@ func TestLoadRejectsInvalidConfig(t *testing.T) {
 	}
 }
 
+/// Agent:::TestLoadLanguage default language and strict language parsing
+func TestLoadLanguage(t *testing.T) {
+	cases := []struct {
+		content string
+		want    Language
+	}{
+		{``, LanguageChinese},
+		{`{}`, LanguageChinese},
+		{`{"language":"chs"}`, LanguageChinese},
+		{`{"language":"en"}`, LanguageEnglish},
+		{`{"language":" EN "}`, LanguageEnglish},
+		{`{"mode":"pure","language":"en"}`, LanguageEnglish},
+	}
+	for _, testCase := range cases {
+		root := t.TempDir()
+		if testCase.content != "" {
+			writeFlags(t, root, testCase.content)
+		}
+		config, err := LoadConfig(root)
+		if err != nil {
+			t.Fatalf("LoadConfig(%q): %v", testCase.content, err)
+		}
+		if config.Language != testCase.want {
+			t.Errorf("LoadConfig(%q).Language = %q, want %q", testCase.content, config.Language, testCase.want)
+		}
+	}
+	root := t.TempDir()
+	writeFlags(t, root, `{"language":"jp"}`)
+	if _, err := LoadConfig(root); err == nil {
+		t.Fatal("invalid language was accepted")
+	}
+}
+
 /// Agent:::writeFlags write a test fgoflags file
 func writeFlags(t *testing.T, root, content string) {
 	t.Helper()

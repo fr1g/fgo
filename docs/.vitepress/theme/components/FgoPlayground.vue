@@ -15,7 +15,7 @@ class Servant {
     Name: string
 
     function Greet() returns (string) {
-        return "hello " + self.Name
+        return "hello " + this.Name
     }
 }
 

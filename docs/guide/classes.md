@@ -11,7 +11,7 @@ class Go {
     Name: string
 
     function Greet() returns (string) {
-        return "hello " + self.Name
+        return "hello " + this.Name
     }
 }
 
@@ -32,6 +32,7 @@ class Saber servantof Go realize Greeter {
 | `servantof` | 匿名字段嵌入 |
 | `realize` | 编译期接口断言 |
 | `commandspell` | 显式调用基类方法 |
+| `this` | 当前对象；`wild`/`learner` 也接受 `self` |
 
 ## 生成结果
 
@@ -44,8 +45,8 @@ type Go struct {
     Name string
 }
 
-func (self *Go) Greet() string {
-    return "hello " + self.Name
+func (this *Go) Greet() string {
+    return "hello " + this.Name
 }
 
 func NewGo(Name string) *Go {
@@ -57,8 +58,8 @@ type Saber struct {
     Rank int
 }
 
-func (self *Saber) Greet() string {
-    return self.Go.Greet() + "!"
+func (this *Saber) Greet() string {
+    return this.Go.Greet() + "!"
 }
 
 func NewSaber(Name string, Rank int) *Saber {
@@ -80,12 +81,12 @@ var _ Greeter = (*Saber)(nil)
   ```fgo
   class Saber servantof Go realize Hero, Spirit { ... }
   ```
-- 方法默认生成指针 receiver，receiver 名统一为 `self`。
+- 方法默认生成指针 receiver。**「纯」**模式生成名为 `this` 的 receiver；`wild`/`learner` 生成 `self`，并把源码里的 `this` 归一化为 `self`。上面的生成结果以**「纯」**模式为例。
 - 构造函数名为 `New<ClassName>`，参数是递归展开后的字段。
 - 同文件内可以递归解析基类字段和 `commandspell` 方法路径。
 - 跨文件/未知基类时，构造函数接收一个 `base Base` 参数，`commandspell` 只指向直接基类。
 - `commandspell` 只允许 `commandspell.Method(...)`，不允许字段访问。
-- 方法内部通过 `self` 访问当前对象。
+- 方法内部用 `this` 访问当前对象。`wild` 和 `learner` 也接受 `self`；`learner` 使用 `self` 时会警告，`pure` 只在当前对象位置接受 `this`，写 `self` 会报错。模板字符串插值中的写法也遵循同一规则。
 - `class` 不支持泛型参数；需要泛型时使用 `type` 和普通函数。
 
 ## 重要限制：不是继承

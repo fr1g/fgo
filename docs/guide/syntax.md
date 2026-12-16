@@ -245,6 +245,7 @@ Format.PrintLine($`Hello ${name}, count=${count}`)
 - 插值变量会经过 `fmt.Sprint`（FGO 中的 `Format.FormatValue`）转换为字符串，因此 int、bool、error 等类型也可以直接插入。
 - 简单变量直接替换；方法调用或其他简单表达式（如 `${err.Error()}`）要求引用的变量都在当前词法作用域已声明，并先写入 `___temp_string_insert_placement_序号` 临时变量后再拼接。
 - 只替换 `${}` 内为简单变量或合法表达式且引用的变量在当前作用域可见的内容（参数、receiver、命名返回值、局部变量、包级变量/常量等）。
+- 在 class 方法内，`${this.Name}` 里的 `this` 指向当前对象；`wild`/`learner` 也识别 `${self.Name}`，`learner` 会警告，`pure` 中写 `self` 会报错。
 - `${}` 为空、变量未声明、内容含首尾空白（如 `${ name }`）或不是合法简单变量/表达式（如 `${1}`、含函数字面量、含未声明变量）时，原样保留 `${...}`。
 - `$` 后必须是反引号；`@` 原样块、普通字符串和注释中的 `$` 不受影响。
 - 支持多行模板，保留原有换行和行号。
@@ -296,6 +297,59 @@ switch (index) {
 case 0:
 }
 ```
+
+## dispatch
+
+在语句开头用 `dispatch` 启动并发调用或代码块：
+
+```fgo
+dispatch work()
+
+dispatch {
+    work()
+}
+```
+
+分别生成：
+
+```go
+go work()
+
+go func() {
+    work()
+}()
+```
+
+`dispatch` 只在语句起始位置作为关键字处理，表达式或变量名中的 `dispatch` 不受影响。
+
+## async function 与 callback
+
+异步函数在函数名前写 `async`，用 `callback(type...) name` 声明回调参数：
+
+```fgo
+async function load(name: string, callback(string, error) done) {
+    dispatch {
+        done("loaded " + name, null)
+    }
+}
+```
+
+会生成接收普通 Go 函数类型的函数：
+
+```go
+func load(name string, done func(string, error)) {
+    go func() {
+        done("loaded "+name, nil)
+    }()
+}
+```
+
+规则：
+
+- `callback(type...) name` 生成参数 `name func(type...)`；回调参数类型可以使用 FGO 的 `int/[]` 等写法。
+- 函数体里有一个或多个 `dispatch { ... }` 时，每个 `dispatch` 块各自生成一个 `go func`，不再额外包装整个函数体。
+- 函数体里没有任何 `dispatch { ... }` 时，整个函数体包装为一个 `go func() { ... }()`。
+- 异步函数不能声明 `returns` / `throws`；结果和错误应通过 `callback` 参数传回调用方。普通函数原有的签名和错误处理不受影响。
 
 ## is
 

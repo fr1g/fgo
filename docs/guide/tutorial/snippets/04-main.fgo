@@ -1,0 +1,35 @@
+package main
+
+import {
+    Format
+}
+
+function greeting(name: string) returns (message: string) { // [!code --]
+    message = "Hello, " + name + "!" // [!code --]
+    return // [!code --]
+} // [!code --]
+type SiteConfig struct { // [!code ++]
+    Address: string // [!code ++]
+    Directory: string // [!code ++]
+} // [!code ++]
+ // [!code ++]
+function defaultSiteConfig() returns (config: SiteConfig) { // [!code ++]
+    config = SiteConfig{ // [!code ++]
+        Address: "localhost:8080", // [!code ++]
+        Directory: "web", // [!code ++]
+    } // [!code ++]
+    return // [!code ++]
+} // [!code ++]
+
+function main() {
+    let name = Format.ReadLine("请输入你的名字：") // [!code --]
+    catch name as inputError { // [!code --]
+        Format.PrintLine("读取输入失败：", inputError) // [!code --]
+        return // [!code --]
+    } // [!code --]
+    let message = greeting(name) // [!code --]
+    Format.PrintLine(message) // [!code --]
+    let config = defaultSiteConfig() // [!code ++]
+    Format.PrintLine("站点地址：" + config.Address) // [!code ++]
+    Format.PrintLine("站点目录：" + config.Directory) // [!code ++]
+}

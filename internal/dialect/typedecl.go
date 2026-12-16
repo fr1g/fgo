@@ -360,9 +360,12 @@ func isKnownTypeStart(tokens []tokenInfo, index int, names typeNames) bool {
 		return false
 	}
 	switch tokens[index].tok {
-	case token.MUL, token.LBRACK, token.MAP, token.CHAN, token.FUNC, token.STRUCT, token.INTERFACE, token.LPAREN, token.ELLIPSIS, token.ARROW:
+	case token.MUL, token.LBRACK, token.MAP, token.CHAN, token.FUNC, token.STRUCT, token.INTERFACE, token.LPAREN, token.ELLIPSIS, token.ARROW, token.TILDE:
 		return true
 	case token.IDENT:
+		if tokens[index].lit == "callback" && index+1 < len(tokens) && tokens[index+1].tok == token.LPAREN {
+			return true
+		}
 		if names[tokens[index].lit] {
 			return true
 		}
@@ -533,7 +536,7 @@ func renderGroupSpec(kind string, source []byte, tokens []tokenInfo, positions t
 	case assignment >= 0:
 		text, err = renderInferredDeclaration(kind, source, tokens, positions, start, lhsEnd, assignment, end)
 	case kind == "const":
-		text = strings.TrimSpace(string(source[positions.offset(tokens[start].pos):positions.offset(tokens[end-1].pos)+tokenWidth(tokens[end-1])]))
+		text = strings.TrimSpace(string(source[positions.offset(tokens[start].pos) : positions.offset(tokens[end-1].pos)+tokenWidth(tokens[end-1])]))
 	default:
 		return "", positions.errorAt(tokens[start].pos, "var group spec needs a type or initializer")
 	}

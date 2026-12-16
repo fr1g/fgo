@@ -4,8 +4,10 @@ FGO 仍在收敛中。下面区分语法限制、构建限制，以及已经完�
 
 ## 用户模式限制
 
-- 项目模式配置在 `.fgo/fgoflags`（JSON）；缺失时默认 `wild`；非法 JSON、未知模式或 `mode`/`level` 冲突会使转译失败。
+- 项目模式与界面语言配置在 `.fgo/fgoflags`（JSON）；缺失时默认 `wild` 和 `chs`；非法 JSON、未知模式、非法 `language` 值或 `mode`/`level` 冲突会使转译失败。`language` 可选 `chs`（默认）或 `en`，当前影响生成的 apidoc 界面和提示文字。
 - `pure` 模式只允许 FGO 形式导入（`import { Package }`，支持 `Package as Alias` 且项间必须用逗号分隔）和 `function`/`channel` 长关键字，拒绝 Go 原生导入、原生导入别名、`func`/`chan`、Go 原版包名/成员名；包装包只导出有明确 itsmygo 命名规则的符号（未重命名的 Go 原版符号不会生成）。Go 原样块只警告不拒绝。
+- `pure` 模式下 class 方法只接受 `this` 指代当前对象，`self` 在普通方法和模板字符串中都被禁用；`wild`/`learner` 两者都可用，`learner` 会对 `self` 发出警告。
+- 因此，`pure` 项目要用内置表未覆盖成员的标准库 API（例如 `net/http` 的 `ListenAndServe`、`FileServer`），需要在项目 `.fgo/itsmygo/` 下为这些成员补规则，包装才会暴露对应的 FGO 名称；不要为了使用它们切回 `wild`。做法见[实践教程第 6 章](/guide/tutorial/06-http-server)。
 - `learner` 模式只增加翻译期警告，不改变生成结果；警告覆盖 FGO 兜底/语法糖与 Go 实际写法之间的注意点，不会阻止构建。
 
 ## 语法限制
@@ -29,7 +31,7 @@ FGO 仍在收敛中。下面区分语法限制、构建限制，以及已经完�
 ## 构建与 wrapper 限制
 
 - 只对带有 itsmygo 表的包生成 wrapper；没有表的包保持原生 import。
-- 内置表只覆盖常见标准库；项目 `itsmygo/` 表可以覆盖内置规则，也可以为能被 `go list` 解析的自定义包新增表。
+- 内置表只覆盖常见标准库；项目 `.fgo/itsmygo/` 表可以覆盖内置规则，也可以为能被 `go list` 解析的自定义包新增表。
 - 包级变量 wrapper 是快照：改写 `OS.Output`、`OS.Input`、`OS.ErrorOutput` 这类 wrapper 变量不会反向影响原标准库变量。
 - 泛型函数会生成转发函数；泛型类型别名暂不支持，会跳过并给出警告。
 - 影子构建使用 `GOWORK=off`，`go.work` 不参与。

@@ -58,7 +58,7 @@ FGO 主要改三类问题：
 
 人类维护的FGO官方itsmygo将会十分注重命名的合理性。我会一直尝试给常用标准库准备合适的名字，搭配大小写不敏感的tab补全仍然会很高效。*我是说，即便大家都用AI写代码了，但是自己写想必能成为时代洪流中的自留地吧？*
 
-而且最终目标其实是，最起码提供一套人一眼盯真的标准库命名（而不是对着SscanFscanFscanfSscanfScanfScan然后抑制癫痫发作）。即便没人用，希望FGO能够成为至少一个人的最终迈向Go世界的跳板——这是一个能温和地从C系语言切换到Go的跳板。（记得使用`learner`模式，后面会讲到。）
+而且最终目标其实是，最起码提供一套人一眼盯真的标准库命名（而不是对着SscanFscanFscanfSscanfScanfScan然后抑制癫痫发作）。即便没人用，希望FGO能够成为至少一个人的最终迈向Go世界的跳板——这是一个能温和地从C系语言切换到Go的跳板。想对照 Go 写法逐步过渡，可以使用 `learner` 模式；想先按严格的 FGO 写法完成一个项目，可以跟[实践教程](/guide/tutorial/)从头使用 `pure` 模式。
 
 ## 文档地图
 
@@ -73,6 +73,7 @@ FGO 主要改三类问题：
 - [标准库映射](/guide/stdlib)：itsmygo 和正式名称。
 - [导入与构建](/guide/tooling)：import 列表、`.gengo`、`go tool`、任务脚本。
 - [示例](/guide/examples)：常见写法的完整示例。
+- [实践教程](/guide/tutorial/)：从 Hello World 到静态文件服务器的分章项目。
 - [Playground](/playground)：浏览器内的语法编辑与词法补全页，不运行代码。
 - [当前限制](/guide/limitations)：尚未完成的语法。
 

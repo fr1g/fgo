@@ -1,0 +1,62 @@
+package main
+
+import {
+    Format,
+    HTTP
+}
+
+type SiteConfig struct {
+    Address: string
+    Directory: string
+}
+
+function defaultSiteConfig() returns (config: SiteConfig) {
+    config = SiteConfig{
+        Address: "localhost:8080",
+        Directory: "web",
+    }
+    return
+}
+
+function canServe(config: SiteConfig) returns (ready: bool) {
+    if config.Directory == "" {
+        ready = false
+    } else {
+        ready = true
+    }
+    return
+}
+
+function startupMessage(config: SiteConfig, ready: bool) returns (message: string) {
+    if ready {
+        message = "正在提供目录 " + config.Directory + "：http://" + config.Address + "/"
+    } else {
+        message = "未设置站点目录，服务不会启动"
+    }
+    return
+}
+
+function siteFiles() returns (files: string/[]) { // [!code ++]
+    files = string/[]{"index.html", "app.js"} // [!code ++]
+    return // [!code ++]
+} // [!code ++]
+ // [!code ++]
+function printSiteFiles(config: SiteConfig) { // [!code ++]
+    let files = siteFiles() // [!code ++]
+    for (let index = 0; index < len(files); index++) { // [!code ++]
+        Format.PrintLine("http://" + config.Address + "/" + files[index]) // [!code ++]
+    } // [!code ++]
+} // [!code ++]
+ // [!code ++]
+function main() {
+    let config = defaultSiteConfig()
+    let ready = canServe(config)
+    let message = startupMessage(config, ready)
+    Format.PrintLine(message)
+    if ready {
+        printSiteFiles(config) // [!code ++]
+        catch HTTP.Listen(config.Address, HTTP.ServeFiles(HTTP.Directory(config.Directory))) as serveError {
+            Format.PrintLine("服务已停止：", serveError)
+        }
+    }
+}

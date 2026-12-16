@@ -110,7 +110,7 @@ func parseGenericParam(source []byte, tokens []tokenInfo, positions tokenPositio
 	}
 	if tokens[start].tok == token.IDENT && start+1 < end && tokens[start+1].tok == token.COLON {
 		name := tokens[start].lit
-		parsed, err := parseTypeAt(source, tokens, positions, start+2)
+		parsed, err := parseConstraintAt(source, tokens, positions, start+2)
 		if err != nil {
 			return "", err
 		}
@@ -123,13 +123,13 @@ func parseGenericParam(source []byte, tokens []tokenInfo, positions tokenPositio
 		}
 		return name + " " + constraint, nil
 	}
-	if !isKnownTypeStart(tokens, start, names) {
-		if start+1 < end && isKnownTypeStart(tokens, start+1, names) {
+	if !isKnownTypeStart(tokens, start, names) && tokens[start].tok != token.TILDE {
+		if start+1 < end && (isKnownTypeStart(tokens, start+1, names) || tokens[start+1].tok == token.TILDE) {
 			return "", positions.errorAt(tokens[start].pos, "type parameter constraint must come before its name; use name: Constraint")
 		}
 		return "", positions.errorAt(tokens[start].pos, "type parameter needs a constraint")
 	}
-	parsed, err := parseTypeAt(source, tokens, positions, start)
+	parsed, err := parseConstraintAt(source, tokens, positions, start)
 	if err != nil {
 		return "", err
 	}

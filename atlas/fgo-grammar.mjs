@@ -35,7 +35,7 @@ export function createFgoGrammar(go) {
         name: 'keyword.operator.ternary.fgo',
       },
       {
-        match: '\\b(function|channel|let|catch|as|returns|throwable|throws|void|while|predict|null|from|using|is|out|servantof|realize|commandspell|class)\\b',
+        match: '\\b(function|channel|let|catch|as|returns|throwable|throws|void|while|predict|null|from|using|is|out|servantof|realize|commandspell|class|self|this|async|dispatch|callback|alike)\\b',
         name: 'keyword.control.fgo',
       },
       ...(function () {

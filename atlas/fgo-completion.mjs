@@ -1,7 +1,7 @@
 // Lightweight FGO completion for CodeMirror 6. No type checking.
 
 export const fgoKeywords = [
-  'class', 'servantof', 'realize', 'commandspell',
+  'class', 'servantof', 'realize', 'commandspell', 'self', 'this', 'async', 'dispatch', 'callback', 'alike',
   'function', 'channel', 'let', 'catch', 'as',
   'returns', 'throws', 'throwable', 'void',
   'while', 'predict', 'null', 'from', 'using', 'is', 'out',
