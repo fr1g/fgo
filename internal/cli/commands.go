@@ -161,6 +161,33 @@ func (a *App) commandTest(ctx context.Context, options GlobalOptions, args []str
 	return 0
 }
 
+/// Agent:::resolveNestedProjectRoot detect a standalone module target passed to fgo run
+func resolveNestedProjectRoot(cwd, packageArg string, options GlobalOptions) (string, bool) {
+	if options.Root != "" || packageArg == "" || packageArg == "." || strings.Contains(packageArg, "...") {
+		return "", false
+	}
+	target := packageArg
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(cwd, target)
+	}
+	absolute, err := filepath.Abs(target)
+	if err != nil {
+		return "", false
+	}
+	current, err := filepath.Abs(cwd)
+	if err != nil || absolute == current {
+		return "", false
+	}
+	info, err := os.Stat(absolute)
+	if err != nil || !info.IsDir() {
+		return "", false
+	}
+	if modInfo, err := os.Stat(filepath.Join(absolute, "go.mod")); err != nil || modInfo.IsDir() {
+		return "", false
+	}
+	return absolute, true
+}
+
 /// Agent:::commandRun run a fgo.json task or generate, build and execute a package
 func (a *App) commandRun(ctx context.Context, options GlobalOptions, args []string) int {
 	programArgs := []string{}
@@ -197,14 +224,26 @@ func (a *App) commandRun(ctx context.Context, options GlobalOptions, args []stri
 		packageArg = taskName
 	}
 
+	nestedRoot := ""
+	if root, ok := resolveNestedProjectRoot(a.Cwd, packageArg, options); ok {
+		nestedRoot = root
+		options.Root = root
+		packageArg = "."
+	}
 	project, build, err := a.prepare(options)
 	if err != nil {
 		return a.fail(err)
 	}
 	a.printBuild(build)
-	runDir, err := a.shadowWorkingDir(project, build)
-	if err != nil {
-		return a.fail(err)
+	runDir := build.Dir
+	programCwd := a.Cwd
+	if nestedRoot == "" {
+		runDir, err = a.shadowWorkingDir(project, build)
+		if err != nil {
+			return a.fail(err)
+		}
+	} else {
+		programCwd = nestedRoot
 	}
 
 	binaryDir, err := os.MkdirTemp("", "fgo-run-*")
@@ -216,7 +255,7 @@ func (a *App) commandRun(ctx context.Context, options GlobalOptions, args []stri
 	if err := a.Runner.BuildBinary(ctx, runDir, packageArg, binaryPath, a.Stderr); err != nil { // build in shadow module
 		return a.fail(err)
 	}
-	code, err := a.Runner.RunBinary(ctx, binaryPath, a.Cwd, programArgs, a.Stdout, a.Stderr) // run with caller cwd
+	code, err := a.Runner.RunBinary(ctx, binaryPath, programCwd, programArgs, a.Stdout, a.Stderr) // run in target project root for nested modules
 	if err != nil {
 		return a.fail(err)
 	}
