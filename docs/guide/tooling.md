@@ -132,7 +132,7 @@ Go 声明、签名、示例以及 Go 文档注释中的代码块会在生成阶�
 
 生成时终端会提示 `.fgo/docs/` 包含当前 Go 工具链中标准库源码与示例的版权内容，请勿直接分发文档成品；如需分享，请保留相关版权声明并注明 The Go Authors 与 BSD-3-Clause 许可。
 
-生成的 `.fgo/docs/LICENSE` 随文档一起输出，汇总 Go 标准库文档、TDesign Icons（新标签页打开图标）和 Tailwind CSS 的许可文本。顶部导航栏的“FGO 写法文档”链接带下划线和外部打开图标。
+生成的 `.fgo/docs/LICENSE` 随文档一起输出，汇总 Go 标准库文档、TDesign Icons（新标签页打开图标）和 Tailwind CSS 的许可文本。顶部导航栏的“FGO 写法文档”链接带下划线和外部打开图标；中文项目打开 `https://fgo.vot.moe/`，英文项目（`language: en`）打开 `https://fgo.vot.moe/en/`。
 
 加上 `--host` 会在生成并覆盖 `.fgo/docs/` 后，用 Go 标准库 `net/http` 的静态文件服务启动预览，不需要 Node.js 或 Express：
 

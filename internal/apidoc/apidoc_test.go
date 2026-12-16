@@ -74,6 +74,7 @@ func Greet(name string) string { return "Hello, " + name }
 		"FGO package",
 		"Go import path",
 		"Go source documentation",
+		`href="https://fgo.vot.moe/en/"`,
 	} {
 		if !strings.Contains(string(index), expected) {
 			t.Errorf("English index does not contain %q", expected)
@@ -90,6 +91,7 @@ func Greet(name string) string { return "Hello, " + name }
 		"Results",
 		"Go declaration",
 		"Go source documentation",
+		`href="https://fgo.vot.moe/en/"`,
 	} {
 		if !strings.Contains(string(page), expected) {
 			t.Errorf("English package page does not contain %q", expected)
@@ -237,6 +239,9 @@ func ExampleGreeter_Greet() {
 	}
 	if !strings.Contains(text, "underline underline-offset-2") || !strings.Contains(text, `aria-hidden="true"`) {
 		t.Errorf("generated package page syntax link is not underlined with an external icon")
+	}
+	if !strings.Contains(text, "inline-flex shrink-0 items-center gap-1 whitespace-nowrap") {
+		t.Errorf("generated package page syntax link can wrap its external icon")
 	}
 	if !strings.Contains(plain, "func (g *Greeter) Greet(name string, times int) (message string, count int)") {
 		t.Errorf("generated package page does not preserve the Greet signature text")

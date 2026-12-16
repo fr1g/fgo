@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// / Agent:::TestAPIDocEndToEnd generate API docs for a standalone project
+/// Agent:::TestAPIDocEndToEnd generate API docs for a standalone project
 func TestAPIDocEndToEnd(t *testing.T) {
 	root := withTempProject(t, map[string]string{
 		"go.mod":                       "module example.com/apidoccli\n\ngo 1.27\n",
@@ -56,7 +56,7 @@ func TestAPIDocEndToEnd(t *testing.T) {
 	}
 }
 
-// / Agent:::TestAPIDocEnglishLanguage use project language in generated docs
+/// Agent:::TestAPIDocEnglishLanguage use project language in generated docs
 func TestAPIDocEnglishLanguage(t *testing.T) {
 	root := withTempProject(t, map[string]string{
 		"go.mod":                       "module example.com/apidocen\n\ngo 1.27\n",
@@ -77,6 +77,9 @@ func TestAPIDocEnglishLanguage(t *testing.T) {
 	if !strings.Contains(string(index), "FGO API Docs") || !strings.Contains(string(index), "Source note:") {
 		t.Fatalf("English apidoc index is not localized:\n%s", index)
 	}
+	if !strings.Contains(string(index), `href="https://fgo.vot.moe/en/"`) {
+		t.Fatalf("English apidoc index does not link to English docs:\n%s", index)
+	}
 	page, err := os.ReadFile(filepath.Join(root, ".fgo", "docs", "packages", "strings.html"))
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +89,7 @@ func TestAPIDocEnglishLanguage(t *testing.T) {
 	}
 }
 
-// / Agent:::TestParseAPIDocArgs accept project marker and host options
+/// Agent:::TestParseAPIDocArgs accept project marker and host options
 func TestParseAPIDocArgs(t *testing.T) {
 	cases := []struct {
 		name     string

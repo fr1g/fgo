@@ -141,7 +141,7 @@ fgo apidoc . --host=127.0.0.1:9000
 
 The default address is `127.0.0.1:3080`; after starting it prints a clickable link, and `Ctrl+C` stops it; if the port is in use, it automatically tries subsequent ports in order. The generated interface language is controlled by `language` in the project `.fgo/fgoflags` (`chs` by default or `en`). `--host=:0` lets the system assign a free port. You can also put the address after `--host` (`--host 127.0.0.1:9000`). The page `<title>` and top navigation bar show the project root directory name (the folder containing `.fgo/`), making it easy to distinguish tabs when previewing multiple projects. Each run regenerates the docs before starting the server.
 
-The generated `.fgo/docs/LICENSE` is emitted alongside the documentation and bundles the license texts for the Go standard library documentation, TDesign Icons (the open-in-new-tab icon), and Tailwind CSS. The "FGO Syntax Docs" link in the top navigation bar is underlined and includes the external-open icon.
+The generated `.fgo/docs/LICENSE` is emitted alongside the documentation and bundles the license texts for the Go standard library documentation, TDesign Icons (the open-in-new-tab icon), and Tailwind CSS. The "FGO Syntax Docs" link in the top navigation bar is underlined and includes the external-open icon; Chinese projects open `https://fgo.vot.moe/`, while English projects (`language: en`) open `https://fgo.vot.moe/en/`.
 
 ## Built-in Project Templates
 
