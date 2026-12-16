@@ -4,22 +4,25 @@
 
 类型与变量声明的完整规则见 [类型与变量声明](/spec/types)。假 class 语法见 [假 class 语法](/guide/classes)。
 
-## 用户模式（`.fgo/fgoflags`）
+## 用户模式（`fgo.json`）
 
-项目根目录的 `.fgo/fgoflags` 使用 JSON 配置用户行为级别：
+项目根目录的 `fgo.json` 使用 JSON 配置用户行为级别：
 
 ```json
 {
   "mode": "pure",
-  "language": "chs"
+  "userLanguage": "chs"
 }
 ```
 
 - 字段名为 `mode`，也兼容别名 `level`；两者同时出现时必须一致。
 - 文件不存在、内容为空或未指定值时默认 `wild`。
-- `language` 是界面语言：`chs` 为简体中文（默认），`en` 为英文；当前用于生成的 apidoc 界面和 apidoc 提示文字，Go 文档内容本身不翻译。
+- `userLanguage` 是界面语言：`chs` 为简体中文（默认），`en` 为英文；当前用于生成的 apidoc 界面和 apidoc 提示文字，Go 文档内容本身不翻译。
 - 非法 JSON、未知模式、非法语言值或冲突配置会在转译时直接报错。
-- `fgo init` 会生成默认 `.fgo/fgoflags`（`{"mode":"wild","language":"chs"}`）。
+- `fgo init` 会生成 `fgo.json`；没有全局默认时顶层包含 `"mode": "wild"` 和 `"userLanguage": "chs"`，并带有默认任务。
+
+`fgo` 还可以读取用户目录下的 `~/.fgo/fgo.json` 作为全局默认配置，只需填写 `mode` / `level`、`userLanguage` 等字段（其中的 `scripts` 不会被当作任务）。优先级为：项目根 `fgo.json` > `~/.fgo/fgo.json` > 内置默认值（`wild` / `chs`）；项目文件中未写的字段会继承全局配置。`fgo init` 会先把全局默认解析出来，再把结果写入新项目的 `fgo.json`。
+
 
 | 模式 | 行为 |
 |---|---|

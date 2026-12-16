@@ -1,4 +1,6 @@
 {
+  "mode": "{{.Mode}}",
+  "userLanguage": "{{.UserLanguage}}",
   "scripts": {
     "dev": ["run", "."],
     "build": ["build", "-o", "./app", "."],

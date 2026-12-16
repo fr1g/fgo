@@ -60,7 +60,7 @@ func TestAPIDocEndToEnd(t *testing.T) {
 func TestAPIDocEnglishLanguage(t *testing.T) {
 	root := withTempProject(t, map[string]string{
 		"go.mod":                       "module example.com/apidocen\n\ngo 1.27\n",
-		".fgo/fgoflags":                "{\"mode\":\"pure\",\"language\":\"en\"}\n",
+		"fgo.json":                     "{\"mode\":\"pure\",\"userLanguage\":\"en\"}\n",
 		".fgo/itsmygo/strings.itsmygo": "ToUpper = Uppercase\n",
 	})
 	code, stdout, stderr := runCli(t, "apidoc", ".")

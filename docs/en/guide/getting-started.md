@@ -99,15 +99,13 @@ fgo init --list-templates
 fgo init hello --template library --module example.com/hello
 ```
 
-- `minimal`: the default template, generating `main.fgo`, `go.mod`, `fgo.json`, `.gitignore`, and `.fgo/fgoflags`.
+- `minimal`: the default template, generating `main.fgo`, `go.mod`, `fgo.json`, and `.gitignore`.
 - `library`: generates a reusable FGO package (`lib.fgo`), tests (`lib_test.fgo`), and a `fgo.json` containing only `build` and `test` tasks; run tests with `fgo run test`.
 
 `fgo init` creates:
 
 ```text
 hello/
-├── .fgo/
-│   └── fgoflags
 ├── go.mod
 ├── fgo.json
 ├── .gitignore
@@ -129,7 +127,7 @@ function main() {
 }
 ```
 
-`.fgo/fgoflags` defaults to `{"mode": "wild", "language": "chs"}`. The user mode is configured as `pure`, `learner`, or `wild` through this JSON file. `language` sets the interface language: `chs` (Simplified Chinese, default) or `en` (English); it currently applies to generated apidoc UI and notices, while Go documentation content itself is not translated. See the [dialect spec](/en/spec/index) for details.
+`fgo.json` defaults to top-level `"mode": "wild"` and `"userLanguage": "chs"` along with default tasks. The user mode is configured as `pure`, `learner`, or `wild` through this JSON file. `userLanguage` sets the interface language: `chs` (Simplified Chinese, default) or `en` (English); it currently applies to generated apidoc UI and notices, while Go documentation content itself is not translated. See the [dialect spec](/en/spec/index) for details.
 
 `go.mod` contains only the module declaration:
 
@@ -139,7 +137,7 @@ module hello
 go 1.24
 ```
 
-`.gitignore` contains `.gengo/`, `/app`, and `.fgo/*`, and preserves user configuration and the custom mapping table with `!.fgo/fgoflags` and `!.fgo/itsmygo/`. That is, generated artifacts under `.fgo` such as `.fgo/docs/` are ignored, while `.fgo/fgoflags` and `.fgo/itsmygo/` are not. `fgo.json` provides three default tasks: `dev`, `build`, and `test`.
+`.gitignore` contains `.gengo/`, `/app`, and `.fgo/*`, and preserves the custom mapping table with `!.fgo/itsmygo/`. That is, generated artifacts under `.fgo` such as `.fgo/docs/` are ignored, while `.fgo/itsmygo/` is not; the root `fgo.json` is not affected. `fgo.json` provides three default tasks: `dev`, `build`, and `test`.
 
 `fgo run .` generates the `.gengo/` shadow module, builds and runs the program, and prints:
 
@@ -169,6 +167,8 @@ hello/
 
 ```json
 {
+  "mode": "wild",
+  "userLanguage": "chs",
   "scripts": {
     "dev": ["run", "."],
     "build": ["build", "-o", "./app", "."],
@@ -183,11 +183,10 @@ hello/
 .gengo/
 /app
 .fgo/*
-!.fgo/fgoflags
 !.fgo/itsmygo/
 ```
 
-Here `.fgo/*` ignores generated artifacts such as `.fgo/docs/`, while `!.fgo/fgoflags` and `!.fgo/itsmygo/` preserve the user-configured mode and the project-level itsmygo override table.
+Here `.fgo/*` ignores generated artifacts such as `.fgo/docs/`, while `!.fgo/itsmygo/` preserves the project-level itsmygo override table; the root `fgo.json` is not affected.
 
 With a global install, run directly:
 
@@ -212,14 +211,14 @@ Then run:
 go tool fgo run .
 ```
 
-## User modes (`.fgo/fgoflags`)
+## User modes (`fgo.json`)
 
-Create `.fgo/fgoflags` in the project root:
+Create `fgo.json` in the project root:
 
 ```json
 {
   "mode": "pure",
-  "language": "chs"
+  "userLanguage": "chs"
 }
 ```
 
@@ -227,11 +226,23 @@ Create `.fgo/fgoflags` in the project root:
 - `pure`: strict FGO mode; formal imports support `Package as Alias` and items must be separated by commas; rejects native Go imports, native import aliases, `func`/`chan`, and Go original package/member names; class methods accept only `this`; wrapper exports keep only symbols with explicit FGO naming rules; Go `@`...`` raw blocks only produce a translation-time warning and are still kept for compilation.
 - `learner`: keeps FGO fallback behavior, but lists issues you will encounter when writing Go as translation-time warnings (`let`/`catch`/`throws`/`while`/`predict`/`using`/`is`/`out`/`null`/`from`/`class`, template string interpolation conversion, `self` in classes, `??`/ternary lowering, automatic `nil`/`return` insertion, silent error capture, etc.).
 
-Invalid JSON, an unknown mode, or an invalid language value causes an error. `fgo init` automatically writes the default `wild` and `chs` configuration; the `level` field is accepted as an alias for `mode`. `language` can be `chs` (default) or `en` and controls generated apidoc UI and notices; Go documentation content itself is not translated.
+Invalid JSON, an unknown mode, or an invalid language value causes an error. `fgo init` automatically writes the default `wild` and `chs` configuration; the `level` field is accepted as an alias for `mode`. `userLanguage` can be `chs` (default) or `en` and controls generated apidoc UI and notices; Go documentation content itself is not translated.
+
+`fgo` also reads `~/.fgo/fgo.json` as optional global defaults. It only uses fields such as `mode` / `level` and `userLanguage` (any `scripts` there are ignored). Precedence is: project-root `fgo.json` > `~/.fgo/fgo.json` > built-in defaults (`wild` / `chs`); fields omitted from the project file inherit from the global file. `fgo init` resolves the global defaults first and writes the resulting values into the new project's `fgo.json`.
+
+For example, `~/.fgo/fgo.json` can contain:
+
+```json
+{
+  "mode": "learner",
+  "userLanguage": "en"
+}
+```
+
 
 ### Switching modes after initialization
 
-`fgo init` only writes the default `wild` and `chs`. If you need strict FGO syntax or Go comparison hints, edit `.fgo/fgoflags` in the project root directly: change `mode` to `pure` or `learner`, save, and run `fgo run .` again; there is no need to regenerate the project.
+`fgo init` writes the resolved global defaults into the new project; without global defaults it uses `wild` and `chs`. If you need strict FGO syntax or Go comparison hints, edit `fgo.json` in the project root directly: change `mode` to `pure` or `learner`, save, and run `fgo run .` again; there is no need to regenerate the project.
 
 Modes only affect translation-time checks and wrapper exports; they do not rewrite your `.fgo` source. If existing code does not satisfy the new mode after switching, `fgo` will point out the file and location; fix them and run again. To walk through an empty project entirely in **“pure”** mode, see the [tutorial](/en/guide/tutorial/).
 

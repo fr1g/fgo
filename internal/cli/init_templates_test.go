@@ -25,6 +25,7 @@ func readProjectFiles(t *testing.T, directory string) map[string]string {
 
 /// Agent:::TestInitDefaultTemplateMatchesMinimal compare default and explicit minimal
 func TestInitDefaultTemplateMatchesMinimal(t *testing.T) {
+	isolateHome(t)
 	root := t.TempDir()
 	defaultDir := filepath.Join(root, "default")
 	minimalDir := filepath.Join(root, "minimal")
@@ -53,6 +54,7 @@ func TestInitDefaultTemplateMatchesMinimal(t *testing.T) {
 
 /// Agent:::TestInitLibraryTemplate generate and test the library template
 func TestInitLibraryTemplate(t *testing.T) {
+	isolateHome(t)
 	projectDir := filepath.Join(t.TempDir(), "demo-lib")
 	code, stdout, stderr := runCli(t, "init", projectDir, "--module", "example.com/demo-lib", "--template", "library")
 	if code != 0 {
@@ -79,7 +81,7 @@ func TestInitLibraryTemplate(t *testing.T) {
 	if !strings.Contains(string(gitignore), ".gengo/") {
 		t.Fatalf(".gitignore does not ignore .gengo/:\n%s", gitignore)
 	}
-	for _, entry := range []string{".fgo/*", "!.fgo/fgoflags", "!.fgo/itsmygo/"} {
+	for _, entry := range []string{".fgo/*", "!.fgo/itsmygo/"} {
 		if !strings.Contains(string(gitignore), entry) {
 			t.Fatalf(".gitignore does not contain %q:\n%s", entry, gitignore)
 		}
@@ -105,6 +107,7 @@ func TestInitLibraryTemplate(t *testing.T) {
 
 /// Agent:::TestInitListTemplates list templates without creating files
 func TestInitListTemplates(t *testing.T) {
+	isolateHome(t)
 	root := t.TempDir()
 	old, err := os.Getwd()
 	if err != nil {
@@ -139,6 +142,7 @@ func TestInitListTemplates(t *testing.T) {
 
 /// Agent:::TestInitTemplateErrors reject unknown and missing template options
 func TestInitTemplateErrors(t *testing.T) {
+	isolateHome(t)
 	root := t.TempDir()
 	code, _, stderr := runCli(t, "init", filepath.Join(root, "bad"), "--template", "missing")
 	if code == 0 {
@@ -162,6 +166,7 @@ func TestInitTemplateErrors(t *testing.T) {
 
 /// Agent:::TestInitKeepsExistingFiles preserve files when rerunning init
 func TestInitKeepsExistingFiles(t *testing.T) {
+	isolateHome(t)
 	projectDir := filepath.Join(t.TempDir(), "keep")
 	code, _, stderr := runCli(t, "init", projectDir, "--template", "library", "--module", "example.com/keep")
 	if code != 0 {
@@ -192,7 +197,7 @@ func TestInitKeepsExistingFiles(t *testing.T) {
 	if strings.Count(string(gitignore), ".gengo/") != 1 {
 		t.Fatalf(".gitignore has duplicate entries:\n%s", gitignore)
 	}
-	for _, entry := range []string{".fgo/*", "!.fgo/fgoflags", "!.fgo/itsmygo/"} {
+	for _, entry := range []string{".fgo/*", "!.fgo/itsmygo/"} {
 		if strings.Count(string(gitignore), entry) != 1 {
 			t.Fatalf(".gitignore should contain %q exactly once:\n%s", entry, gitignore)
 		}
@@ -201,6 +206,7 @@ func TestInitKeepsExistingFiles(t *testing.T) {
 
 /// Agent:::TestInitGitignoreKeepsFgoUserFiles verify generated ignores keep user files
 func TestInitGitignoreKeepsFgoUserFiles(t *testing.T) {
+	isolateHome(t)
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
 	}
@@ -231,7 +237,6 @@ func TestInitGitignoreKeepsFgoUserFiles(t *testing.T) {
 		path        string
 		wantIgnored bool
 	}{
-		{".fgo/fgoflags", false},
 		{".fgo/itsmygo/custom.itsmygo", false},
 		{".fgo/docs/index.html", true},
 		{".gengo/artifact.go", true},
@@ -269,6 +274,33 @@ func TestTemplatePackageName(t *testing.T) {
 	for _, item := range cases {
 		if got := templatePackageName(item.module, item.directory); got != item.want {
 			t.Errorf("templatePackageName(%q, %q) = %q, want %q", item.module, item.directory, got, item.want)
+		}
+	}
+}
+
+/// Agent:::TestInitUsesGlobalConfigDefaults copy global defaults into new project
+func TestInitUsesGlobalConfigDefaults(t *testing.T) {
+	home := isolateHome(t)
+	globalPath := filepath.Join(home, ".fgo", "fgo.json")
+	if err := os.MkdirAll(filepath.Dir(globalPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(globalPath, []byte(`{"mode":"pure","userLanguage":"en"}`+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	projectDir := filepath.Join(t.TempDir(), "from-global")
+	code, stdout, stderr := runCli(t, "init", projectDir, "--module", "example.com/from-global")
+	if code != 0 {
+		t.Fatalf("init exited %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	data, err := os.ReadFile(filepath.Join(projectDir, "fgo.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	for _, expected := range []string{`"mode": "pure"`, `"userLanguage": "en"`, `"scripts"`} {
+		if !strings.Contains(text, expected) {
+			t.Errorf("initialized fgo.json does not contain %q:\n%s", expected, text)
 		}
 	}
 }

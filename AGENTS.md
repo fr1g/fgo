@@ -2,18 +2,21 @@
 
 ## 用户模式（pure / learner / wild）
 
-项目根目录的 `.fgo/fgoflags` 使用 JSON 配置用户模式：
+项目根目录的 `fgo.json` 使用 JSON 配置用户模式：
 
 ```json
 {
-  "mode": "pure"
+  "mode": "pure",
+  "userLanguage": "chs"
 }
 ```
 
 1. 字段名为 `mode`，兼容别名 `level`；两者同时存在时必须一致。
 2. 配置缺失、内容为空或未指定值时默认 `wild`。
-3. 非法 JSON、未知模式或 `mode`/`level` 冲突会使转译失败。
-4. `fgo init` 会生成默认 `.fgo/fgoflags`（`{"mode":"wild"}`）。
+3. `userLanguage` 控制界面语言，可选 `chs`（默认）或 `en`，当前用于生成的 apidoc 界面与提示文字。
+4. 非法 JSON、未知模式、非法 `userLanguage` 或 `mode`/`level` 冲突会使转译失败。
+5. 可选的全局默认配置位于 `~/.fgo/fgo.json`，只提供 `mode` / `level`、`userLanguage`；优先级为项目根 `fgo.json` > `~/.fgo/fgo.json` > 内置默认值（`wild` / `chs`），项目省略的字段继承全局。
+6. `fgo init` 会读取全局默认值并把解析后的 `mode` / `userLanguage` 写入新项目的 `fgo.json`。
 
 ### 三种模式
 

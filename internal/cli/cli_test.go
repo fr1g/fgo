@@ -8,9 +8,19 @@ import (
 	"testing"
 )
 
+/// Agent:::isolateHome point HOME and USERPROFILE at a temporary directory
+func isolateHome(t *testing.T) string {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	return home
+}
+
 /// Agent:::withTempProject create a temporary module and enter it
 func withTempProject(t *testing.T, files map[string]string) string {
 	t.Helper()
+	isolateHome(t)
 	root := t.TempDir()
 	for name, content := range files {
 		target := filepath.Join(root, name)
@@ -182,6 +192,7 @@ func main() {
 
 /// Agent:::TestInit create the default project skeleton
 func TestInit(t *testing.T) {
+	isolateHome(t)
 	root := t.TempDir()
 	projectDir := filepath.Join(root, "demo")
 	code, stdout, stderr := runCli(t, "init", projectDir, "--module", "example.com/demo")
@@ -210,7 +221,7 @@ func TestInit(t *testing.T) {
 	if !strings.Contains(string(gitignore), "/app") {
 		t.Error(".gitignore does not ignore /app")
 	}
-	for _, entry := range []string{".fgo/*", "!.fgo/fgoflags", "!.fgo/itsmygo/"} {
+	for _, entry := range []string{".fgo/*", "!.fgo/itsmygo/"} {
 		if !strings.Contains(string(gitignore), entry) {
 			t.Errorf(".gitignore does not contain %q:\n%s", entry, gitignore)
 		}

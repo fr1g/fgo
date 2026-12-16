@@ -60,7 +60,6 @@ The completed project should contain these files that you maintain:
 ```text
 fgo-site/
 ├── .fgo/
-│   ├── fgoflags
 │   └── itsmygo/
 │       └── net/
 │           └── http.itsmygo
@@ -78,7 +77,7 @@ fgo-site/
 
 Go through the following checks one by one:
 
-1. `.fgo/fgoflags` still says `"mode": "pure"` and `"language": "chs"`; `fgo run .` reports no mode errors or transpilation errors, and besides the build information you can see the program output.
+1. `fgo.json` still says `"mode": "pure"` and `"userLanguage": "chs"`; `fgo run .` reports no mode errors or transpilation errors, and besides the build information you can see the program output.
 2. Opening `http://localhost:8080/` in a browser shows the styled page, and clicking the button increases the count.
 3. Directly visiting `http://localhost:8080/app.js` gets `200`, while visiting `http://localhost:8080/style.css` or a nonexistent path gets `404`.
 4. Temporarily clearing the directory in the configuration and running prints only the unset-directory prompt and exits; changing it back to `"web"` restores it.

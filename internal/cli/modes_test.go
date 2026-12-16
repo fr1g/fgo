@@ -10,9 +10,9 @@ import (
 /// Agent:::TestPureModeRunsAndBuildsFormalOnlyWrapper run pure FGO project
 func TestPureModeRunsAndBuildsFormalOnlyWrapper(t *testing.T) {
 	root := withTempProject(t, map[string]string{
-		"go.mod":        "module example.com/puremode\n\ngo 1.27\n",
-		".fgo/fgoflags": "{\n  \"mode\": \"pure\"\n}\n",
-		"main.fgo":      "package main\n\nimport {\n    Format\n}\n\nfunction main() {\n    Format.PrintLine(\"pure-ok\")\n}\n",
+		"go.mod":   "module example.com/puremode\n\ngo 1.27\n",
+		"fgo.json": "{\n  \"mode\": \"pure\"\n}\n",
+		"main.fgo": "package main\n\nimport {\n    Format\n}\n\nfunction main() {\n    Format.PrintLine(\"pure-ok\")\n}\n",
 	})
 	code, stdout, stderr := runCli(t, "run", ".")
 	if code != 0 {
@@ -86,9 +86,9 @@ func TestClassReceiverModesEndToEnd(t *testing.T) {
 	} {
 		t.Run(testCase.mode, func(t *testing.T) {
 			root := withTempProject(t, map[string]string{
-				"go.mod":        "module example.com/receiver\n\ngo 1.27\n",
-				".fgo/fgoflags": "{\"mode\":\"" + testCase.mode + "\"}\n",
-				"main.fgo":      mainSource,
+				"go.mod":   "module example.com/receiver\n\ngo 1.27\n",
+				"fgo.json": "{\"mode\":\"" + testCase.mode + "\"}\n",
+				"main.fgo": mainSource,
 			})
 			code, stdout, stderr := runCli(t, "run", ".")
 			if testCase.wantError != "" {
@@ -154,9 +154,9 @@ func TestPureModeTemplateUsesFormalFmt(t *testing.T) {
 		"",
 	}, "\n")
 	root := withTempProject(t, map[string]string{
-		"go.mod":        "module example.com/puretemplate\n\ngo 1.27\n",
-		".fgo/fgoflags": "{\"mode\":\"pure\"}\n",
-		"main.fgo":      mainSource,
+		"go.mod":   "module example.com/puretemplate\n\ngo 1.27\n",
+		"fgo.json": "{\"mode\":\"pure\"}\n",
+		"main.fgo": mainSource,
 	})
 	code, stdout, stderr := runCli(t, "run", ".")
 	if code != 0 {
@@ -197,9 +197,9 @@ func TestPureModeTemplateAutoImportsFormalFmt(t *testing.T) {
 		"",
 	}, "\n")
 	root := withTempProject(t, map[string]string{
-		"go.mod":        "module example.com/puretemplateimport\n\ngo 1.27\n",
-		".fgo/fgoflags": "{\"mode\":\"pure\"}\n",
-		"main.fgo":      mainSource,
+		"go.mod":   "module example.com/puretemplateimport\n\ngo 1.27\n",
+		"fgo.json": "{\"mode\":\"pure\"}\n",
+		"main.fgo": mainSource,
 	})
 	code, _, stderr := runCli(t, "run", ".")
 	if code != 0 {
@@ -236,9 +236,9 @@ func TestPureModeRawBlockWarnsOnly(t *testing.T) {
 		"",
 	}, "\n")
 	withTempProject(t, map[string]string{
-		"go.mod":        "module example.com/pureraw\n\ngo 1.27\n",
-		".fgo/fgoflags": "{\"mode\":\"pure\"}\n",
-		"main.fgo":      mainSource,
+		"go.mod":   "module example.com/pureraw\n\ngo 1.27\n",
+		"fgo.json": "{\"mode\":\"pure\"}\n",
+		"main.fgo": mainSource,
 	})
 	code, stdout, stderr := runCli(t, "run", ".")
 	if code != 0 {
@@ -270,9 +270,9 @@ func TestPureModeRejectsGoFeatures(t *testing.T) {
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			withTempProject(t, map[string]string{
-				"go.mod":        "module example.com/purebad\n\ngo 1.27\n",
-				".fgo/fgoflags": "{\"mode\":\"pure\"}\n",
-				"main.fgo":      testCase.source,
+				"go.mod":   "module example.com/purebad\n\ngo 1.27\n",
+				"fgo.json": "{\"mode\":\"pure\"}\n",
+				"main.fgo": testCase.source,
 			})
 			code, _, stderr := runCli(t, "transpile")
 			if code == 0 {
@@ -323,9 +323,9 @@ func TestLearnerModeWarnsAboutGoPitfalls(t *testing.T) {
 		"",
 	}, "\n")
 	withTempProject(t, map[string]string{
-		"go.mod":        "module example.com/learnermode\n\ngo 1.27\n",
-		".fgo/fgoflags": "{\"mode\":\"learner\"}\n",
-		"main.fgo":      mainSource,
+		"go.mod":   "module example.com/learnermode\n\ngo 1.27\n",
+		"fgo.json": "{\"mode\":\"learner\"}\n",
+		"main.fgo": mainSource,
 	})
 	code, _, stderr := runCli(t, "transpile")
 	if code != 0 {
@@ -361,7 +361,7 @@ func TestWildModeKeepsCurrentBehavior(t *testing.T) {
 				"main.fgo": "package main\n\nimport \"fmt\"\n\nfunction main() {\n    let x = 1\n    fmt.Println(x)\n}\n",
 			}
 			if modeConfig != "" {
-				files[".fgo/fgoflags"] = modeConfig
+				files["fgo.json"] = modeConfig
 			}
 			withTempProject(t, files)
 			code, _, stderr := runCli(t, "transpile")
@@ -375,41 +375,42 @@ func TestWildModeKeepsCurrentBehavior(t *testing.T) {
 	}
 }
 
-/// Agent:::TestInvalidModeConfigFails reject malformed fgoflags
+/// Agent:::TestInvalidModeConfigFails reject malformed fgo.json
 func TestInvalidModeConfigFails(t *testing.T) {
-	for _, content := range []string{"{\"mode\":\"nope\"}\n", "{\"mode\":\"wild\",\"language\":\"fr\"}\n", "not-json\n"} {
+	for _, content := range []string{"{\"mode\":\"nope\"}\n", "{\"mode\":\"wild\",\"userLanguage\":\"fr\"}\n", "not-json\n"} {
 		withTempProject(t, map[string]string{
-			"go.mod":        "module example.com/badmode\n\ngo 1.27\n",
-			".fgo/fgoflags": content,
-			"main.fgo":      "package main\nfunction main() {}\n",
+			"go.mod":   "module example.com/badmode\n\ngo 1.27\n",
+			"fgo.json": content,
+			"main.fgo": "package main\nfunction main() {}\n",
 		})
 		code, _, stderr := runCli(t, "transpile")
 		if code == 0 {
-			t.Fatalf("invalid fgoflags %q was accepted", content)
+			t.Fatalf("invalid fgo.json %q was accepted", content)
 		}
-		if !strings.Contains(stderr, "fgoflags") {
-			t.Fatalf("error does not mention fgoflags:\n%s", stderr)
+		if !strings.Contains(stderr, "fgo.json") {
+			t.Fatalf("error does not mention fgo.json:\n%s", stderr)
 		}
 	}
 }
 
-/// Agent:::TestInitCreatesDefaultFgoFlags create default wild config on init
-func TestInitCreatesDefaultFgoFlags(t *testing.T) {
+/// Agent:::TestInitCreatesDefaultConfig create default project config on init
+func TestInitCreatesDefaultConfig(t *testing.T) {
+	isolateHome(t)
 	root := t.TempDir()
 	projectDir := filepath.Join(root, "cfgproject")
 	code, _, stderr := runCli(t, "init", projectDir)
 	if code != 0 {
 		t.Fatalf("init exited %d\n%s", code, stderr)
 	}
-	data, err := os.ReadFile(filepath.Join(projectDir, ".fgo", "fgoflags"))
+	data, err := os.ReadFile(filepath.Join(projectDir, "fgo.json"))
 	if err != nil {
-		t.Fatalf("default fgoflags was not created: %v", err)
+		t.Fatalf("default fgo.json was not created: %v", err)
 	}
 	if !strings.Contains(string(data), "\"mode\"") || !strings.Contains(string(data), "\"wild\"") {
-		t.Fatalf("unexpected default fgoflags:\n%s", data)
+		t.Fatalf("unexpected default fgo.json:\n%s", data)
 	}
-	if !strings.Contains(string(data), "\"language\"") || !strings.Contains(string(data), "\"chs\"") {
-		t.Fatalf("default fgoflags does not include language chs:\n%s", data)
+	if !strings.Contains(string(data), "\"userLanguage\"") || !strings.Contains(string(data), "\"chs\"") {
+		t.Fatalf("default fgo.json does not include userLanguage chs:\n%s", data)
 	}
 }
 
@@ -579,9 +580,9 @@ func TestFormalImportAliasEndToEnd(t *testing.T) {
 
 	pureSource := "package main\n\nimport {\n    Format as F,\n}\n\nfunction main() {\n    F.PrintLine(\"alias-pure\")\n}\n"
 	withTempProject(t, map[string]string{
-		"go.mod":        "module example.com/aliaspure\n\ngo 1.27\n",
-		".fgo/fgoflags": "{\"mode\":\"pure\"}\n",
-		"main.fgo":      pureSource,
+		"go.mod":   "module example.com/aliaspure\n\ngo 1.27\n",
+		"fgo.json": "{\"mode\":\"pure\"}\n",
+		"main.fgo": pureSource,
 	})
 	code, stdout, stderr = runCli(t, "run", ".")
 	if code != 0 {
@@ -614,9 +615,9 @@ func TestOSStreamMappingsEndToEnd(t *testing.T) {
 		"",
 	}, "\n")
 	withTempProject(t, map[string]string{
-		"go.mod":        "module example.com/osstreams\n\ngo 1.27\n",
-		".fgo/fgoflags": "{\"mode\":\"pure\"}\n",
-		"main.fgo":      mainSource,
+		"go.mod":   "module example.com/osstreams\n\ngo 1.27\n",
+		"fgo.json": "{\"mode\":\"pure\"}\n",
+		"main.fgo": mainSource,
 	})
 	code, stdout, stderr := runCli(t, "run", ".")
 	if code != 0 {
@@ -686,7 +687,7 @@ func TestAliasRuleEndToEnd(t *testing.T) {
 				"main.fgo":                     mainSource,
 			}
 			if testCase.mode != "" {
-				files[".fgo/fgoflags"] = testCase.mode
+				files["fgo.json"] = testCase.mode
 			}
 			root := withTempProject(t, files)
 			code, stdout, stderr := runCli(t, "run", ".")
@@ -837,9 +838,9 @@ func TestReadLinePromptEndToEnd(t *testing.T) {
 		"",
 	}, "\n")
 	withTempProject(t, map[string]string{
-		"go.mod":        "module example.com/readline\n\ngo 1.27\n",
-		".fgo/fgoflags": "{\"mode\":\"pure\"}\n",
-		"main.fgo":      mainSource,
+		"go.mod":   "module example.com/readline\n\ngo 1.27\n",
+		"fgo.json": "{\"mode\":\"pure\"}\n",
+		"main.fgo": mainSource,
 	})
 	code, stdout, stderr := runCli(t, "run", ".")
 	if code != 0 {
@@ -886,9 +887,9 @@ func TestPureModeScanFormalName(t *testing.T) {
 		"",
 	}, "\n")
 	withTempProject(t, map[string]string{
-		"go.mod":        "module example.com/scanf\n\ngo 1.27\n",
-		".fgo/fgoflags": "{\"mode\":\"pure\"}\n",
-		"main.fgo":      mainSource,
+		"go.mod":   "module example.com/scanf\n\ngo 1.27\n",
+		"fgo.json": "{\"mode\":\"pure\"}\n",
+		"main.fgo": mainSource,
 	})
 	code, stdout, stderr := runCli(t, "run", ".")
 	if code != 0 {
@@ -960,4 +961,31 @@ func withStdin(t *testing.T, input string) {
 		os.Stdin = old
 		_ = reader.Close()
 	})
+}
+
+/// Agent:::TestGlobalConfigDefaultsAndProjectPriority use global fgo.json as fallback
+func TestGlobalConfigDefaultsAndProjectPriority(t *testing.T) {
+	withTempProject(t, map[string]string{
+		"go.mod":   "module example.com/globalconfig\n\ngo 1.27\n",
+		"main.fgo": "package main\n\nimport \"fmt\"\n\nfunction main() {\n    let value = 1\n    fmt.Println(value)\n}\n",
+	})
+	home := os.Getenv("HOME")
+	globalPath := filepath.Join(home, ".fgo", "fgo.json")
+	if err := os.MkdirAll(filepath.Dir(globalPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(globalPath, []byte(`{"mode":"pure"}`+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, _, stderr := runCli(t, "transpile")
+	if code == 0 || !strings.Contains(stderr, "pure mode") {
+		t.Fatalf("global pure default was not applied: code=%d stderr=%s", code, stderr)
+	}
+	if err := os.WriteFile("fgo.json", []byte(`{"mode":"wild"}`+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, _, stderr = runCli(t, "transpile")
+	if code != 0 {
+		t.Fatalf("project fgo.json did not override global default: %d\n%s", code, stderr)
+	}
 }

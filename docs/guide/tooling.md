@@ -59,13 +59,16 @@ import (
 
 - 影子模块路径与原项目一致，构建时使用 `GOWORK=off`。
 - 源项目根目录不能有任何名为 `fgo_std` 的条目（大小写不敏感）。
-- 构建会跳过 `.gengo/`；`fgo init` 会把它加入 `.gitignore`，同时用 `.fgo/*` 忽略 `.fgo` 下的生成物（例如 `.fgo/docs/`），但通过 `!.fgo/fgoflags` 和 `!.fgo/itsmygo/` 保留用户配置与自定义对照表；手工项目需要自行添加这些规则。
+- 构建会跳过 `.gengo/`；`fgo init` 会把它加入 `.gitignore`，同时用 `.fgo/*` 忽略 `.fgo` 下的生成物（例如 `.fgo/docs/`），但通过 `!.fgo/itsmygo/` 保留自定义对照表；根目录 `fgo.json` 不受影响，手工项目需要自行添加这些规则。
 - `fgo clean` 只删除带 `.fgo_shadow` 标记的 `.gengo`，不会删除手工创建的目录。
 - wrapper 中的包级变量是快照；泛型类型别名会跳过并给出警告。
 
 ## 用户模式与配置
 
-项目行为由根目录 `.fgo/fgoflags`（JSON）控制：`{"mode":"pure"}`、`{"mode":"learner"}` 或 `{"mode":"wild"}`（默认；也接受 `level` 别名）。`language` 控制界面语言：`chs`（默认，简体中文）或 `en`（英文），当前用于生成的 apidoc 界面和提示文字，Go 文档内容本身不翻译。
+项目行为由根目录 `fgo.json`（JSON）控制：`{"mode":"pure"}`、`{"mode":"learner"}` 或 `{"mode":"wild"}`（默认；也接受 `level` 别名）。`userLanguage` 控制界面语言：`chs`（默认，简体中文）或 `en`（英文），当前用于生成的 apidoc 界面和提示文字，Go 文档内容本身不翻译。
+
+`fgo` 还可以读取用户目录下的 `~/.fgo/fgo.json` 作为全局默认配置，只需填写 `mode` / `level`、`userLanguage` 等字段（其中的 `scripts` 不会被当作任务）。优先级为：项目根 `fgo.json` > `~/.fgo/fgo.json` > 内置默认值（`wild` / `chs`）；项目文件中未写的字段会继承全局配置。`fgo init` 会先把全局默认解析出来，再把结果写入新项目的 `fgo.json`。
+
 
 - `wild`：保持现状，可混用 FGO 与 Go 特性。
 - `pure`：只允许 FGO 形式导入和 FGO 正式名称；拒绝原生 Go 导入、`func`/`chan`、Go 原版包名/成员名；class 方法内只接受 `this`；包装包只生成带明确 FGO 命名规则的符号；Go `@`...`` 原样块仅在翻译期产生警告。
@@ -141,7 +144,7 @@ fgo apidoc . --host
 fgo apidoc . --host=127.0.0.1:9000
 ```
 
-默认地址是 `127.0.0.1:3080`，启动后打印可直接点击的访问链接，按 `Ctrl+C` 停止；端口被占用时会自动依次尝试后续端口。生成的界面语言由项目 `.fgo/fgoflags` 的 `language` 决定（`chs` 默认或 `en`）。`--host=:0` 由系统分配空闲端口。也可以把地址写在 `--host` 后面（`--host 127.0.0.1:9000`）。页面 `<title>` 和顶部导航栏都显示项目根目录名（`.fgo/` 所在文件夹的名称），便于多个项目同时预览时区分标签页。每次运行先重新生成文档再启动服务。
+默认地址是 `127.0.0.1:3080`，启动后打印可直接点击的访问链接，按 `Ctrl+C` 停止；端口被占用时会自动依次尝试后续端口。生成的界面语言由项目 `fgo.json` 的 `userLanguage` 决定（`chs` 默认或 `en`）。`--host=:0` 由系统分配空闲端口。也可以把地址写在 `--host` 后面（`--host 127.0.0.1:9000`）。页面 `<title>` 和顶部导航栏都显示项目根目录名（`.fgo/` 所在文件夹的名称），便于多个项目同时预览时区分标签页。每次运行先重新生成文档再启动服务。
 
 ## 内置项目模板
 
@@ -154,7 +157,7 @@ fgo apidoc . --host=127.0.0.1:9000
 
 模板文件已存在时保留不覆盖；`--module` 用于替换模块路径，`library` 的包名由模块路径最后一段清洗得到。
 
-两个模板都会生成或补齐 `.gitignore`：默认忽略 `.gengo/` 和 `.fgo/*`（`minimal` 还忽略 `/app`），并保留 `.fgo/fgoflags` 与 `.fgo/itsmygo/`。因此 `.fgo/docs/` 等生成产物不会进入版本库。
+两个模板都会生成或补齐 `.gitignore`：默认忽略 `.gengo/` 和 `.fgo/*`（`minimal` 还忽略 `/app`），并保留 `.fgo/itsmygo/`；根目录 `fgo.json` 不受影响。因此 `.fgo/docs/` 等生成产物不会进入版本库。`fgo init` 写入的 `fgo.json` 会使用 `~/.fgo/fgo.json` 中的全局默认值（若存在），否则使用 `wild` / `chs`。
 
 ## go tool 与全局安装
 

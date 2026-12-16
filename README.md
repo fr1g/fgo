@@ -79,8 +79,6 @@ go tool fgo run .
 
 ```text
 hello/
-├── .fgo/
-│   └── fgoflags
 ├── go.mod
 ├── .gitignore
 ├── fgo.json
@@ -96,7 +94,7 @@ fgo init hello --template library --module example.com/hello
 
 `library` 模板生成可复用的 FGO 包和测试文件，`fgo.json` 提供 `build` 与 `test` 任务，可用 `fgo run test` 运行测试。
 
-`fgo init` 生成的 `.gitignore` 会忽略构建产物 `.gengo/`、`/app`（`minimal`）以及 `.fgo/*`；其中通过 `!.fgo/fgoflags` 和 `!.fgo/itsmygo/` 保留用户配置与自定义对照表。
+`fgo init` 生成的 `.gitignore` 会忽略构建产物 `.gengo/`、`/app`（`minimal`）以及 `.fgo/*`，并保留用户自定义的 `.fgo/itsmygo/`；位于项目根目录的 `fgo.json` 不受影响。
 
 `main.fgo` 默认内容：
 
@@ -121,22 +119,25 @@ Hello, FGO!
 
 `fgo.json` 默认提供 `dev`、`build`、`test` 三个任务，详见 [docs/spec/tasks.md](docs/spec/tasks.md)。
 
-## 用户模式（`.fgo/fgoflags`）
+## 用户模式（`fgo.json`）
 
-项目根目录的 `.fgo/fgoflags` 使用 JSON 配置用户行为级别：
+项目根目录的 `fgo.json` 使用 JSON 配置用户行为级别：
 
 ```json
 {
   "mode": "pure",
-  "language": "chs"
+  "userLanguage": "chs"
 }
 ```
 
 - 字段名为 `mode`，也兼容别名 `level`；两者同时出现时必须一致。
 - 文件不存在、内容为空或未指定值时默认 `wild`。
-- `language` 是界面语言：`chs` 为简体中文（默认），`en` 为英文；当前用于生成的 apidoc 界面和 apidoc 提示文字，Go 文档内容本身不翻译。
+- `userLanguage` 是界面语言：`chs` 为简体中文（默认），`en` 为英文；当前用于生成的 apidoc 界面和 apidoc 提示文字，Go 文档内容本身不翻译。
 - 非法 JSON、未知模式、非法语言值或冲突配置会在转译时直接报错。
-- `fgo init` 会生成默认 `.fgo/fgoflags`（`{"mode":"wild","language":"chs"}`）。
+- `fgo init` 会生成默认 `fgo.json`（`{"mode":"wild","userLanguage":"chs"}`）。
+
+`fgo` 还可以读取用户目录下的 `~/.fgo/fgo.json` 作为全局默认配置，只需填写 `mode` / `level`、`userLanguage` 等字段（其中的 `scripts` 不会被当作任务）。优先级为：项目根 `fgo.json` > `~/.fgo/fgo.json` > 内置默认值（`wild` / `chs`）；项目文件中未写的字段会继承全局配置。`fgo init` 会先把全局默认解析出来，再把结果写入新项目的 `fgo.json`。
+
 
 | 模式 | 行为 |
 |---|---|
@@ -587,7 +588,7 @@ fgo run build     # 执行 build 任务
 - 数组任务直接作为 FGO 子命令参数执行，不需要 `fgo` 在 `PATH` 中；但会切换到 `fgo.json` 目录，因此该目录或祖先目录需要有 `go.mod`。
 - 字符串任务通过平台 shell 执行，适合外部命令。
 - 任务以 `fgo.json` 所在目录为工作目录；`fgo run <任务名>` 只接受一个任务名，不能从命令行追加参数。
-- `fgo init` 会自动生成 `dev`、`build`、`test` 任务，并把 `.gengo/`、`/app` 和 `.fgo/*` 加入 `.gitignore`（保留 `.fgo/fgoflags` 与 `.fgo/itsmygo/`）。
+- `fgo init` 会自动生成 `dev`、`build`、`test` 任务，并把 `.gengo/`、`/app` 和 `.fgo/*` 加入 `.gitignore`（保留 `.fgo/itsmygo/`；根目录 `fgo.json` 不受影响）。
 - 当前 `dev` 只是一次性运行，不做 watch，也不做 HMR。
 
 需要 npm 的项目可以转发：
@@ -805,7 +806,7 @@ fgo apidoc . --host=127.0.0.1:9000
 5. 在 `.gengo` 内执行 `go build` / `go test`；`fgo run` 使用 build + exec，保证程序工作目录正确。
 6. 用 `.fgo_shadow` 标记该目录可安全删除。
 
-`.gengo` 是构建产物，不要手改，也不要提交。`.fgo/docs/` 等 `.fgo` 下的生成物也不应提交；`fgo init` 的默认 `.gitignore` 会忽略 `.gengo/` 和 `.fgo/*`，但显式保留用户设置的 `.fgo/fgoflags` 和用户定义的 `.fgo/itsmygo/`。
+`.gengo` 是构建产物，不要手改，也不要提交。`.fgo/docs/` 等 `.fgo` 下的生成物也不应提交；`fgo init` 的默认 `.gitignore` 会忽略 `.gengo/` 和 `.fgo/*`，但显式保留用户定义的 `.fgo/itsmygo/`；位于项目根目录的 `fgo.json` 不受影响。
 
 `fgo_std` 是 `.gengo` 的保留顶层目录；源项目根目录不能有任何名为 `fgo_std` 的条目（大小写不敏感）。
 

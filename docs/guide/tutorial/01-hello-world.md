@@ -19,12 +19,17 @@ fgo init fgo-site
 cd fgo-site
 ```
 
-`fgo init` 会生成 `main.fgo`、`go.mod`、`fgo.json` 和 `.gitignore`。它还会把默认模式和界面语言写成 `wild` 和 `chs`。`.gitignore` 会忽略 `.fgo/*` 等生成内容，但保留 `.fgo/fgoflags` 和用户之后创建的 `.fgo/itsmygo/`。打开 `.fgo/fgoflags`，把内容改为：
+`fgo init` 会生成 `main.fgo`、`go.mod`、`fgo.json` 和 `.gitignore`。`fgo.json` 包含模式、界面语言和默认任务；没有全局 `~/.fgo/fgo.json` 默认值时模式为 `"wild"`、界面语言为 `"chs"`（`fgo init` 会读取全局默认值）；`.gitignore` 会忽略 `.fgo/*` 等生成内容，但保留用户之后创建的 `.fgo/itsmygo/`。打开 `fgo.json`，把 `mode` 改成 `pure`（保留 `userLanguage` 和 `scripts`）：
 
 ```json
 {
   "mode": "pure",
-  "language": "chs"
+  "userLanguage": "chs",
+  "scripts": {
+    "dev": ["run", "."],
+    "build": ["build", "-o", "./app", "."],
+    "test": ["test", "./..."]
+  }
 }
 ```
 
@@ -62,13 +67,13 @@ Hello, FGO!
 
 这个程序打印完就结束，所以命令会回到提示符。后面启动服务器的章节会一直等待请求，届时才需要按 `Ctrl+C` 停止。
 
-构建会在项目里生成 `.gengo` 目录，它是 `fgo` 用来调用 Go 工具链的中间产物。不要手动修改里面的文件，也不要把它提交到版本库；`fgo init` 已经把它写进了 `.gitignore`。`.fgo/docs/` 等 `.fgo` 下的生成物同样会被默认忽略，但 `.fgo/fgoflags` 和 `.fgo/itsmygo/` 会保留。你只编辑 `.fgo` 文件，然后重新运行命令。
+构建会在项目里生成 `.gengo` 目录，它是 `fgo` 用来调用 Go 工具链的中间产物。不要手动修改里面的文件，也不要把它提交到版本库；`fgo init` 已经把它写进了 `.gitignore`。`.fgo/docs/` 等 `.fgo` 下的生成物同样会被默认忽略，但 `.fgo/itsmygo/` 会保留；根目录的 `fgo.json` 也不在忽略范围内。你只编辑 `.fgo` 源文件，然后重新运行命令。
 
 ## 检查点
 
 现在你的项目应当能完成下面三件事：
 
-1. `.fgo/fgoflags` 里的模式是 `pure`。
+1. `fgo.json` 里的模式是 `pure`。
 2. `fgo run .` 没有报告模式错误或转译错误。
 3. 终端最后一行是 `Hello, FGO!`。
 

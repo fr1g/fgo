@@ -132,4 +132,4 @@ go tool fgo run .
 
 `02-standard-input-scan/` 是第 2 章的 `Format.Scan` + `out` 扩展 FGO 项目；`02-standard-input-scan-go/` 是同一过程的普通 Go 对照程序，使用 `go run .` 运行。
 
-每个示例项目都带有对应的 `.gitignore`：忽略 `.gengo/`、`/app` 以及 `.fgo/*`，并保留 `.fgo/fgoflags` 和 `.fgo/itsmygo/`。
+每个示例项目都带有对应的 `.gitignore`：忽略 `.gengo/`、`/app` 以及 `.fgo/*`，并保留 `.fgo/itsmygo/`；根目录 `fgo.json` 不受影响。

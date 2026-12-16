@@ -221,6 +221,7 @@ func TestDocStartupServers(t *testing.T) {
 /// Agent:::copyExampleProject copy one example into a temporary module
 func copyExampleProject(t *testing.T, repoRoot, name string) string {
 	t.Helper()
+	isolateHome(t)
 	source := filepath.Join(repoRoot, "example", "doc-startup", name)
 	target := t.TempDir()
 	err := filepath.WalkDir(source, func(path string, entry fs.DirEntry, walkErr error) error {

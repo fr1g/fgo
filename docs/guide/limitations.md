@@ -4,7 +4,7 @@ FGO 仍在收敛中。下面区分语法限制、构建限制，以及已经完�
 
 ## 用户模式限制
 
-- 项目模式与界面语言配置在 `.fgo/fgoflags`（JSON）；缺失时默认 `wild` 和 `chs`；非法 JSON、未知模式、非法 `language` 值或 `mode`/`level` 冲突会使转译失败。`language` 可选 `chs`（默认）或 `en`，当前影响生成的 apidoc 界面和提示文字。
+- 项目模式与界面语言配置在 `fgo.json`（JSON），并可继承可选的全局 `~/.fgo/fgo.json`；缺失时默认 `wild` 和 `chs`；非法 JSON、未知模式、非法 `userLanguage` 值或 `mode`/`level` 冲突会使转译失败。`userLanguage` 可选 `chs`（默认）或 `en`，当前影响生成的 apidoc 界面和提示文字。
 - `pure` 模式只允许 FGO 形式导入（`import { Package }`，支持 `Package as Alias` 且项间必须用逗号分隔）和 `function`/`channel` 长关键字，拒绝 Go 原生导入、原生导入别名、`func`/`chan`、Go 原版包名/成员名；包装包只导出有明确 itsmygo 命名规则的符号（未重命名的 Go 原版符号不会生成）。Go 原样块只警告不拒绝。
 - `pure` 模式下 class 方法只接受 `this` 指代当前对象，`self` 在普通方法和模板字符串中都被禁用；`wild`/`learner` 两者都可用，`learner` 会对 `self` 发出警告。
 - 因此，`pure` 项目要用内置表未覆盖成员的标准库 API（例如 `net/http` 的 `ListenAndServe`、`FileServer`），需要在项目 `.fgo/itsmygo/` 下为这些成员补规则，包装才会暴露对应的 FGO 名称；不要为了使用它们切回 `wild`。做法见[实践教程第 6 章](/guide/tutorial/06-http-server)。

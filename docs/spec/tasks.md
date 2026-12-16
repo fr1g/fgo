@@ -8,12 +8,14 @@ fgo run dev       # 执行名为 dev 的任务
 fgo dev           # 无额外参数且不是内置命令时的简写
 ```
 
-任务定义在 `fgo.json`。`fgo run <任务名>` 会从当前目录向上查找 `fgo.json`，脚本以它所在目录为工作目录。数组任务会切换到该目录再调用 fgo，因此该目录或祖先目录必须有 `go.mod`；如果 `fgo.json` 位于 `go.mod` 之上，请改用字符串任务并在脚本里 `cd` 到项目目录。
+项目配置和任务定义都在 `fgo.json`。项目根的 `fgo.json` 同时保存 `mode` / `userLanguage` 等配置；`fgo run <任务名>` 仍会从当前目录向上查找 `fgo.json`，脚本以它所在目录为工作目录。数组任务会切换到该目录再调用 fgo，因此该目录或祖先目录必须有 `go.mod`；如果 `fgo.json` 位于 `go.mod` 之上，请改用字符串任务并在脚本里 `cd` 到项目目录。`mode` / `userLanguage` 只从项目根的 `fgo.json` 读取，不会从祖先目录继承。
 
 ## 1. 文件格式
 
 ```json
 {
+  "mode": "wild",
+  "userLanguage": "chs",
   "scripts": {
     "dev": ["run", "."],
     "build": ["build", "-o", "./app", "."],
@@ -23,6 +25,7 @@ fgo dev           # 无额外参数且不是内置命令时的简写
 }
 ```
 
+- `mode` / `level` 配置用户模式，`userLanguage` 配置界面语言（`chs` 默认或 `en`）；省略时使用默认值。项目覆盖只读取项目根的 `fgo.json`；未设置的字段可继承 `~/.fgo/fgo.json` 的全局默认值，项目根字段优先。
 - `scripts` 是任务名到任务定义的映射。
 - 任务定义有两种形式：
   1. **字符串数组**：视为 FGO 子命令参数，在当前 fgo 进程内执行。
@@ -52,6 +55,8 @@ fgo dev           # 无额外参数且不是内置命令时的简写
 
 ```json
 {
+  "mode": "wild",
+  "userLanguage": "chs",
   "scripts": {
     "dev": ["run", "."],
     "build": ["build", "-o", "./app", "."],
@@ -60,7 +65,7 @@ fgo dev           # 无额外参数且不是内置命令时的简写
 }
 ```
 
-同时会把 `.gengo/`、`/app` 和 `.fgo/*` 加入 `.gitignore`，并保留 `.fgo/fgoflags` 与 `.fgo/itsmygo/`。
+同时会把 `.gengo/`、`/app` 和 `.fgo/*` 加入 `.gitignore`，并保留 `.fgo/itsmygo/`；根目录 `fgo.json` 不受影响。
 
 使用：
 

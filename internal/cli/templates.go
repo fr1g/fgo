@@ -11,6 +11,8 @@ import (
 	"strings"
 	"text/template"
 	"unicode"
+
+	"github.com/fr1g/fgo/internal/fgoflags"
 )
 
 //go:embed all:templates
@@ -29,21 +31,23 @@ var projectTemplates = []projectTemplate{
 	{
 		Name:        "minimal",
 		Description: "minimal executable FGO program",
-		Gitignore:   []string{".gengo/", "/app", ".fgo/*", "!.fgo/fgoflags", "!.fgo/itsmygo/"},
+		Gitignore:   []string{".gengo/", "/app", ".fgo/*", "!.fgo/itsmygo/"},
 		NextHint:    "next: cd into the project and run fgo run dev",
 	},
 	{
 		Name:        "library",
 		Description: "reusable FGO package with tests",
-		Gitignore:   []string{".gengo/", ".fgo/*", "!.fgo/fgoflags", "!.fgo/itsmygo/"},
+		Gitignore:   []string{".gengo/", ".fgo/*", "!.fgo/itsmygo/"},
 		NextHint:    "next: cd into the project and run fgo run test",
 	},
 }
 
 // templateData is passed to every built-in template file.
 type templateData struct {
-	Module  string
-	Package string
+	Module       string
+	Package      string
+	Mode         string
+	UserLanguage string
 }
 
 /// Agent:::findProjectTemplate look up one built-in template by name
@@ -66,7 +70,7 @@ func listProjectTemplateNames() []string {
 }
 
 /// Agent:::renderProjectTemplate render every file of one built-in template
-func renderProjectTemplate(name, module, packageName string) (map[string][]byte, error) {
+func renderProjectTemplate(name, module, packageName string, defaults fgoflags.Config) (map[string][]byte, error) {
 	root := path.Join("templates", name)
 	rendered := make(map[string][]byte)
 	err := fs.WalkDir(templateFS, root, func(current string, entry fs.DirEntry, walkErr error) error {
@@ -90,7 +94,7 @@ func renderProjectTemplate(name, module, packageName string) (map[string][]byte,
 			return fmt.Errorf("parse template %s: %w", current, err)
 		}
 		var output strings.Builder
-		if err := parsed.Execute(&output, templateData{Module: module, Package: packageName}); err != nil { // render placeholders
+		if err := parsed.Execute(&output, templateData{Module: module, Package: packageName, Mode: string(defaults.Mode), UserLanguage: string(defaults.Language)}); err != nil { // render placeholders
 			return fmt.Errorf("render template %s: %w", current, err)
 		}
 		rendered[relative] = []byte(output.String())

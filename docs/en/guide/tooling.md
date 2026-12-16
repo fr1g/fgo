@@ -59,13 +59,16 @@ Notes:
 
 - The shadow module path matches the original project; builds use `GOWORK=off`.
 - The source project root must not contain any entry named `fgo_std` (case-insensitive).
-- Builds skip `.gengo/`; `fgo init` adds it to `.gitignore`, and ignores generated files under `.fgo` with `.fgo/*` (such as `.fgo/docs/`), while retaining user configuration and custom mapping tables via `!.fgo/fgoflags` and `!.fgo/itsmygo/`; manual projects must add these rules themselves.
+- Builds skip `.gengo/`; `fgo init` adds it to `.gitignore`, and ignores generated files under `.fgo` with `.fgo/*` (such as `.fgo/docs/`), while retaining custom mapping tables via `!.fgo/itsmygo/`; the root `fgo.json` is not affected, and manual projects must add these rules themselves.
 - `fgo clean` deletes only `.gengo` with the `.fgo_shadow` marker and does not delete manually created directories.
 - Package-level variables in wrappers are snapshots; generic type aliases are skipped with a warning.
 
 ## User Modes and Configuration
 
-Project behavior is controlled by `.fgo/fgoflags` (JSON) at the project root: `{"mode":"pure"}`, `{"mode":"learner"}`, or `{"mode":"wild"}` (the default; the `level` alias is also accepted). `language` controls the interface language: `chs` (default, Simplified Chinese) or `en` (English); it currently applies to generated apidoc UI and notices, while Go documentation content itself is not translated.
+Project behavior is controlled by `fgo.json` (JSON) at the project root: `{"mode":"pure"}`, `{"mode":"learner"}`, or `{"mode":"wild"}` (the default; the `level` alias is also accepted). `userLanguage` controls the interface language: `chs` (default, Simplified Chinese) or `en` (English); it currently applies to generated apidoc UI and notices, while Go documentation content itself is not translated.
+
+`fgo` also reads `~/.fgo/fgo.json` as optional global defaults. It only uses fields such as `mode` / `level` and `userLanguage` (any `scripts` there are ignored). Precedence is: project-root `fgo.json` > `~/.fgo/fgo.json` > built-in defaults (`wild` / `chs`); fields omitted from the project file inherit from the global file. `fgo init` resolves the global defaults first and writes the resulting values into the new project's `fgo.json`.
+
 
 - `wild`: keep the status quo; FGO and Go features can be mixed.
 - `pure`: only FGO-style imports and formal FGO names are allowed; native Go imports, `func`/`chan`, and original Go package/member names are rejected; class methods accept only `this`; wrappers generate only symbols with explicit FGO naming rules; Go `@`...`` raw blocks only produce warnings during translation.
@@ -139,7 +142,7 @@ fgo apidoc . --host
 fgo apidoc . --host=127.0.0.1:9000
 ```
 
-The default address is `127.0.0.1:3080`; after starting it prints a clickable link, and `Ctrl+C` stops it; if the port is in use, it automatically tries subsequent ports in order. The generated interface language is controlled by `language` in the project `.fgo/fgoflags` (`chs` by default or `en`). `--host=:0` lets the system assign a free port. You can also put the address after `--host` (`--host 127.0.0.1:9000`). The page `<title>` and top navigation bar show the project root directory name (the folder containing `.fgo/`), making it easy to distinguish tabs when previewing multiple projects. Each run regenerates the docs before starting the server.
+The default address is `127.0.0.1:3080`; after starting it prints a clickable link, and `Ctrl+C` stops it; if the port is in use, it automatically tries subsequent ports in order. The generated interface language is controlled by `userLanguage` in the project `fgo.json` (`chs` by default or `en`). `--host=:0` lets the system assign a free port. You can also put the address after `--host` (`--host 127.0.0.1:9000`). The page `<title>` and top navigation bar show the project root directory name (the folder containing `.fgo/`), making it easy to distinguish tabs when previewing multiple projects. Each run regenerates the docs before starting the server.
 
 The generated `.fgo/docs/LICENSE` is emitted alongside the documentation and bundles the license texts for the Go standard library documentation, TDesign Icons (the open-in-new-tab icon), and Tailwind CSS. The "FGO Syntax Docs" link in the top navigation bar is underlined and includes the external-open icon; Chinese projects open `https://fgo.vot.moe/`, while English projects (`language: en`) open `https://fgo.vot.moe/en/`.
 
@@ -154,7 +157,7 @@ The generated `.fgo/docs/LICENSE` is emitted alongside the documentation and bun
 
 Existing template files are kept, not overwritten; `--module` replaces the module path, and the `library` package name is derived by sanitizing the last segment of the module path.
 
-Both templates generate or complete `.gitignore`: by default ignoring `.gengo/` and `.fgo/*` (`minimal` also ignores `/app`), while retaining `.fgo/fgoflags` and `.fgo/itsmygo/`. Thus generated artifacts such as `.fgo/docs/` do not enter version control.
+Both templates generate or complete `.gitignore`: by default ignoring `.gengo/` and `.fgo/*` (`minimal` also ignores `/app`), while retaining `.fgo/itsmygo/`; the root `fgo.json` is not affected. Thus generated artifacts such as `.fgo/docs/` do not enter version control. The `fgo.json` written by `fgo init` uses global defaults from `~/.fgo/fgo.json` when present, otherwise `wild` / `chs`.
 
 ## go tool and Global Installation
 

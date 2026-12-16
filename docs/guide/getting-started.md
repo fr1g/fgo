@@ -99,15 +99,13 @@ fgo init --list-templates
 fgo init hello --template library --module example.com/hello
 ```
 
-- `minimal`：默认模板，生成 `main.fgo`、`go.mod`、`fgo.json`、`.gitignore` 和 `.fgo/fgoflags`。
+- `minimal`：默认模板，生成 `main.fgo`、`go.mod`、`fgo.json` 和 `.gitignore`。
 - `library`：生成可复用 FGO 包（`lib.fgo`）、测试（`lib_test.fgo`）和只包含 `build`、`test` 任务的 `fgo.json`，使用 `fgo run test` 运行测试。
 
 `fgo init` 创建：
 
 ```text
 hello/
-├── .fgo/
-│   └── fgoflags
 ├── go.mod
 ├── fgo.json
 ├── .gitignore
@@ -129,7 +127,7 @@ function main() {
 }
 ```
 
-`.fgo/fgoflags` 默认内容为 `{"mode": "wild", "language": "chs"}`。用户模式通过该 JSON 文件配置为 `pure`、`learner` 或 `wild`；`language` 配置界面语言，默认 `chs`（简体中文），可选 `en`（英文），当前用于生成的 apidoc 界面和提示文字，详见 [方言规范](/spec/index)。
+`fgo.json` 顶层默认包含 `"mode": "wild"`、`"userLanguage": "chs"` 以及默认任务。用户模式通过该 JSON 文件配置为 `pure`、`learner` 或 `wild`；`userLanguage` 配置界面语言，默认 `chs`（简体中文），可选 `en`（英文），当前用于生成的 apidoc 界面和提示文字，详见 [方言规范](/spec/index)。
 
 `go.mod` 只包含模块声明：
 
@@ -139,7 +137,7 @@ module hello
 go 1.24
 ```
 
-`.gitignore` 包含 `.gengo/`、`/app`、`.fgo/*`，并用 `!.fgo/fgoflags` 和 `!.fgo/itsmygo/` 保留用户配置与自定义对照表。也就是说 `.fgo/docs/` 等 `.fgo` 下的生成物会被忽略，而 `.fgo/fgoflags` 和 `.fgo/itsmygo/` 不会被忽略。`fgo.json` 提供 `dev`、`build`、`test` 三个默认任务。
+`.gitignore` 包含 `.gengo/`、`/app`、`.fgo/*`，并用 `!.fgo/itsmygo/` 保留自定义对照表。也就是说 `.fgo/docs/` 等 `.fgo` 下的生成物会被忽略，而 `.fgo/itsmygo/` 不会被忽略；根目录 `fgo.json` 也不在忽略范围内。`fgo.json` 提供 `dev`、`build`、`test` 三个默认任务。
 
 `fgo run .` 会生成 `.gengo/` 影子模块，构建并运行程序，输出：
 
@@ -169,6 +167,8 @@ hello/
 
 ```json
 {
+  "mode": "wild",
+  "userLanguage": "chs",
   "scripts": {
     "dev": ["run", "."],
     "build": ["build", "-o", "./app", "."],
@@ -183,11 +183,10 @@ hello/
 .gengo/
 /app
 .fgo/*
-!.fgo/fgoflags
 !.fgo/itsmygo/
 ```
 
-其中 `.fgo/*` 忽略 `.fgo/docs/` 等生成物，`!.fgo/fgoflags` 和 `!.fgo/itsmygo/` 保留用户设置的模式配置与项目级 itsmygo 覆盖表。
+其中 `.fgo/*` 忽略 `.fgo/docs/` 等生成物，`!.fgo/itsmygo/` 保留项目级 itsmygo 覆盖表；根目录的 `fgo.json` 不受影响。
 
 使用全局安装时直接运行：
 
@@ -212,14 +211,14 @@ tool github.com/fr1g/fgo/cmd/fgo
 go tool fgo run .
 ```
 
-## 用户模式（`.fgo/fgoflags`）
+## 用户模式（`fgo.json`）
 
-在项目根创建 `.fgo/fgoflags`：
+在项目根创建 `fgo.json`：
 
 ```json
 {
   "mode": "pure",
-  "language": "chs"
+  "userLanguage": "chs"
 }
 ```
 
@@ -227,11 +226,23 @@ go tool fgo run .
 - `pure`：严格 FGO 模式；正式导入支持 `Package as Alias` 且项间必须用逗号分隔；拒绝 Go 原生导入、原生导入别名、`func`/`chan`、Go 原版包名/成员名；class 方法内只接受 `this`；包装导出只保留有明确 FGO 命名规则的符号；遇到 Go `@`...`` 原样块仅在翻译期警告并继续保留编译。
 - `learner`：保留 FGO 兜底行为，但在翻译期用警告列出使用 Go 时会遇到的问题（`let`/`catch`/`throws`/`while`/`predict`/`using`/`is`/`out`/`null`/`from`/`class`、模板字符串插值转换、class 中的 `self`、`??`/三元降级、自动补 `nil`/`return`、静默捕获 error 等）。
 
-非法 JSON、未知模式或非法语言值会报错。`fgo init` 自动写入默认 `wild` 和 `chs` 配置；兼容 `level` 字段作为 `mode` 的别名。`language` 可选 `chs`（默认）或 `en`，控制生成的 apidoc 界面及提示文字，Go 文档内容本身不翻译。
+非法 JSON、未知模式或非法语言值会报错。`fgo init` 自动写入默认 `wild` 和 `chs` 配置；兼容 `level` 字段作为 `mode` 的别名。`userLanguage` 可选 `chs`（默认）或 `en`，控制生成的 apidoc 界面及提示文字，Go 文档内容本身不翻译。
+
+`fgo` 还可以读取用户目录下的 `~/.fgo/fgo.json` 作为全局默认配置，只需填写 `mode` / `level`、`userLanguage` 等字段（其中的 `scripts` 不会被当作任务）。优先级为：项目根 `fgo.json` > `~/.fgo/fgo.json` > 内置默认值（`wild` / `chs`）；项目文件中未写的字段会继承全局配置。`fgo init` 会先把全局默认解析出来，再把结果写入新项目的 `fgo.json`。
+
+例如可以在 `~/.fgo/fgo.json` 中写：
+
+```json
+{
+  "mode": "learner",
+  "userLanguage": "en"
+}
+```
+
 
 ### 初始化后切换模式
 
-`fgo init` 只负责写入默认的 `wild` 和 `chs`。需要严格 FGO 写法或 Go 对照提示时，直接编辑项目根的 `.fgo/fgoflags`：把 `mode` 改成 `pure` 或 `learner`，保存后重新执行 `fgo run .` 即可，不需要重新生成项目。
+`fgo init` 会把初始化时解析到的全局默认值写入新项目；没有全局默认时使用 `wild` 和 `chs`。需要严格 FGO 写法或 Go 对照提示时，直接编辑项目根的 `fgo.json`：把 `mode` 改成 `pure` 或 `learner`，保存后重新执行 `fgo run .` 即可，不需要重新生成项目。
 
 模式只影响转译时的检查和包装导出，不会改写你的 `.fgo` 源码。切换后如果原有代码不满足新模式，`fgo` 会指出文件和位置；改完再运行。想从一个空项目按**「纯」**模式完整走一遍，可以看[实践教程](/guide/tutorial/)。
 

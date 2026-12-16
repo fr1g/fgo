@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fr1g/fgo/internal/fgoflags"
 	"github.com/fr1g/fgo/internal/goload"
 	"github.com/fr1g/fgo/internal/itsmygo"
 	"github.com/fr1g/fgo/internal/shadow"
@@ -88,7 +89,11 @@ func (a *App) commandInit(args []string) int {
 		module = defaultModulePath(absolute)
 	}
 	packageName := templatePackageName(module, absolute)
-	files, err := renderProjectTemplate(projectTemplate.Name, module, packageName)
+	defaultConfig, err := fgoflags.LoadDefaultConfig()
+	if err != nil {
+		return a.fail(err)
+	}
+	files, err := renderProjectTemplate(projectTemplate.Name, module, packageName, defaultConfig)
 	if err != nil {
 		return a.fail(err)
 	}
@@ -112,19 +117,6 @@ func (a *App) commandInit(args []string) int {
 		}
 	}
 	if err := ensureGitignore(absolute, projectTemplate.Gitignore); err != nil {
-		return a.fail(err)
-	}
-	flagsDir := filepath.Join(absolute, ".fgo")
-	if err := os.MkdirAll(flagsDir, 0o755); err != nil {
-		return a.fail(err)
-	}
-	flagsPath := filepath.Join(flagsDir, "fgoflags")
-	if _, err := os.Stat(flagsPath); os.IsNotExist(err) {
-		if err := os.WriteFile(flagsPath, []byte("{\n  \"mode\": \"wild\",\n  \"language\": \"chs\"\n}\n"), 0o644); err != nil { // default project mode and language
-			return a.fail(err)
-		}
-		fmt.Fprintf(a.Stdout, "created %s\n", flagsPath)
-	} else if err != nil {
 		return a.fail(err)
 	}
 	fmt.Fprintln(a.Stdout, projectTemplate.NextHint)

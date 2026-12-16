@@ -4,7 +4,7 @@ The following lists the main differences as "Go → FGO". See the corresponding 
 
 ## User modes
 
-FGO supports three user modes, switched via `.fgo/fgoflags` (JSON) in the project root: `wild` is the default current state; `pure` strictly restricts to FGO syntax and formal names (Go raw blocks only warn, and classes accept only `this`); `learner` keeps FGO fallback behavior but outputs Go usage caveats as translation-time warnings. See [User modes in the dialect spec](/en/spec/index).
+FGO supports three user modes, switched via `fgo.json` (JSON) in the project root: `wild` is the default current state; `pure` strictly restricts to FGO syntax and formal names (Go raw blocks only warn, and classes accept only `this`); `learner` keeps FGO fallback behavior but outputs Go usage caveats as translation-time warnings. See [User modes in the dialect spec](/en/spec/index).
 
 ## Overview table
 
@@ -458,6 +458,6 @@ The naming principle prioritizes semantics; Go names that are already formal are
 ## Build
 
 - `.fgo` files are not passed directly to the Go compiler; they are first generated into `.gengo/`.
-- `.gengo` is a temporary shadow module; generated artifacts under `.fgo`, such as `.fgo/docs/`, should also not be committed. `fgo init` adds `.gengo/` and `.fgo/*` to `.gitignore` while keeping `.fgo/fgoflags` and `.fgo/itsmygo/`; projects created manually need to add these rules themselves.
+- `.gengo` is a temporary shadow module; generated artifacts under `.fgo`, such as `.fgo/docs/`, should also not be committed. `fgo init` adds `.gengo/` and `.fgo/*` to `.gitignore` while keeping `.fgo/itsmygo/`; the root `fgo.json` is not affected, and projects created manually need to add these rules themselves.
 - You can use `fgo run/build/test`; `fgo run <task-name>` runs a `fgo.json` task, and `fgo run --list` lists tasks.
 - It can also be run via `go tool fgo`, so the project does not need to carry a binary.

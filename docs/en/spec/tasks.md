@@ -8,12 +8,14 @@ fgo run dev       # run the task named dev
 fgo dev           # shorthand when there are no extra arguments and it is not a builtin command
 ```
 
-Tasks are defined in `fgo.json`. `fgo run <task-name>` searches upward from the current directory for `fgo.json`, and scripts run with its directory as the working directory. Array tasks switch to that directory before invoking fgo, so that directory or an ancestor must contain `go.mod`; if `fgo.json` is located above `go.mod`, use a string task and `cd` to the project directory in the script.
+Project configuration and task definitions both live in `fgo.json`. The project-root `fgo.json` stores `mode` / `userLanguage` and other settings; `fgo run <task-name>` still searches upward from the current directory for `fgo.json`, and scripts run with its directory as the working directory. Array tasks switch to that directory before invoking fgo, so that directory or an ancestor must contain `go.mod`; if `fgo.json` is located above `go.mod`, use a string task and `cd` to the project directory in the script. `mode` / `userLanguage` are read only from the project-root `fgo.json` and are not inherited from ancestor directories.
 
 ## 1. File Format
 
 ```json
 {
+  "mode": "wild",
+  "userLanguage": "chs",
   "scripts": {
     "dev": ["run", "."],
     "build": ["build", "-o", "./app", "."],
@@ -23,6 +25,7 @@ Tasks are defined in `fgo.json`. `fgo run <task-name>` searches upward from the 
 }
 ```
 
+- `mode` / `level` configure the user mode, and `userLanguage` configures the interface language (`chs` by default or `en`); omitted values use the defaults. Project overrides are read only from the project-root `fgo.json`; fields omitted by the project may inherit global defaults from `~/.fgo/fgo.json`, and project-root fields take precedence.
 - `scripts` is a mapping from task names to task definitions.
 - Task definitions take two forms:
   1. **String array**: treated as FGO subcommand arguments and executed within the current fgo process.
@@ -52,6 +55,8 @@ Task names are case-sensitive and cannot be empty. String tasks cannot be empty;
 
 ```json
 {
+  "mode": "wild",
+  "userLanguage": "chs",
   "scripts": {
     "dev": ["run", "."],
     "build": ["build", "-o", "./app", "."],
@@ -60,7 +65,7 @@ Task names are case-sensitive and cannot be empty. String tasks cannot be empty;
 }
 ```
 
-It also adds `.gengo/`, `/app`, and `.fgo/*` to `.gitignore` while preserving `.fgo/fgoflags` and `.fgo/itsmygo/`.
+It also adds `.gengo/`, `/app`, and `.fgo/*` to `.gitignore` while preserving `.fgo/itsmygo/`; the root `fgo.json` is not affected.
 
 Usage:
 

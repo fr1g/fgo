@@ -17,7 +17,7 @@ type apiDocArgs struct {
 	hostAddr string
 }
 
-// / Agent:::parseAPIDocArgs parse the optional project marker and host flag
+/// Agent:::parseAPIDocArgs parse the optional project marker and host flag
 func parseAPIDocArgs(args []string) (apiDocArgs, error) {
 	parsed := apiDocArgs{hostAddr: defaultAPIDocHost}
 	projectSet := false
@@ -48,7 +48,7 @@ func parseAPIDocArgs(args []string) (apiDocArgs, error) {
 	return parsed, nil
 }
 
-// / Agent:::commandAPIDoc generate HTML API docs for the current FGO project
+/// Agent:::commandAPIDoc generate HTML API docs for the current FGO project
 func (a *App) commandAPIDoc(ctx context.Context, options GlobalOptions, args []string) int {
 	parsed, err := parseAPIDocArgs(args)
 	if err != nil {

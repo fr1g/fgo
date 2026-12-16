@@ -35,9 +35,9 @@ func TestDispatchAsyncEndToEnd(t *testing.T) {
 		"",
 	}, "\n")
 	withTempProject(t, map[string]string{
-		"go.mod":        "module example.com/asyncdispatch\n\ngo 1.27\n",
-		".fgo/fgoflags": "{\"mode\":\"pure\"}\n",
-		"main.fgo":      mainSource,
+		"go.mod":   "module example.com/asyncdispatch\n\ngo 1.27\n",
+		"fgo.json": "{\"mode\":\"pure\"}\n",
+		"main.fgo": mainSource,
 	})
 	code, stdout, stderr := runCli(t, "run", ".")
 	if code != 0 {
@@ -67,9 +67,9 @@ func TestAlikeGenericEndToEnd(t *testing.T) {
 		"",
 	}, "\n")
 	withTempProject(t, map[string]string{
-		"go.mod":        "module example.com/alike\n\ngo 1.27\n",
-		".fgo/fgoflags": "{\"mode\":\"pure\"}\n",
-		"main.fgo":      mainSource,
+		"go.mod":   "module example.com/alike\n\ngo 1.27\n",
+		"fgo.json": "{\"mode\":\"pure\"}\n",
+		"main.fgo": mainSource,
 	})
 	code, stdout, stderr := runCli(t, "run", ".")
 	if code != 0 {

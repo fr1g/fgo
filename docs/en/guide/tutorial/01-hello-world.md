@@ -19,12 +19,17 @@ fgo init fgo-site
 cd fgo-site
 ```
 
-`fgo init` generates `main.fgo`, `go.mod`, `fgo.json`, and `.gitignore`. It also writes the default mode and interface language as `wild` and `chs`. `.gitignore` ignores generated content such as `.fgo/*`, but keeps `.fgo/fgoflags` and the `.fgo/itsmygo/` you create later. Open `.fgo/fgoflags` and change its contents to:
+`fgo init` generates `main.fgo`, `go.mod`, `fgo.json`, and `.gitignore`. `fgo.json` contains the mode, interface language, and default tasks; without global `~/.fgo/fgo.json` defaults, the mode is `"wild"` and the interface language is `"chs"` (`fgo init` reads the global defaults). `.gitignore` ignores generated content such as `.fgo/*`, but keeps the `.fgo/itsmygo/` you create later. Open `fgo.json` and change `mode` to `"pure"` while keeping `userLanguage` and `scripts`:
 
 ```json
 {
   "mode": "pure",
-  "language": "chs"
+  "userLanguage": "chs",
+  "scripts": {
+    "dev": ["run", "."],
+    "build": ["build", "-o", "./app", "."],
+    "test": ["test", "./..."]
+  }
 }
 ```
 
@@ -62,13 +67,13 @@ Hello, FGO!
 
 This program exits as soon as it finishes printing, so the command returns to the prompt. The later chapters that start a server wait for requests forever, and only then will you need to press `Ctrl+C` to stop them.
 
-Building generates a `.gengo` directory in the project; it is an intermediate artifact that `fgo` uses to call the Go toolchain. Do not edit the files inside it by hand or commit it to version control; `fgo init` already added it to `.gitignore`. Generated files under `.fgo` such as `.fgo/docs/` are ignored by default too, but `.fgo/fgoflags` and `.fgo/itsmygo/` are kept. You only edit `.fgo` files, then run the command again.
+Building generates a `.gengo` directory in the project; it is an intermediate artifact that `fgo` uses to call the Go toolchain. Do not edit the files inside it by hand or commit it to version control; `fgo init` already added it to `.gitignore`. Generated files under `.fgo` such as `.fgo/docs/` are ignored by default too, but `.fgo/itsmygo/` is kept; the root `fgo.json` is not affected. You only edit `.fgo` source files, then run the command again.
 
 ## Checkpoint
 
 Your project should now be able to do these three things:
 
-1. The mode in `.fgo/fgoflags` is `pure`.
+1. The mode in `fgo.json` is `pure`.
 2. `fgo run .` reports no mode errors or transpilation errors.
 3. The last line in the terminal is `Hello, FGO!`.
 

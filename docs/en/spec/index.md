@@ -4,22 +4,25 @@ This document describes the syntax and build behavior of the current FGO (formal
 
 For the complete rules on type and variable declarations, see [Types and Variable Declarations](/en/spec/types). For fake class syntax, see [Fake Class Syntax](/en/guide/classes).
 
-## User Modes (`.fgo/fgoflags`)
+## User Modes (`fgo.json`)
 
-The `.fgo/fgoflags` file at the project root configures the user behavior level using JSON:
+The `fgo.json` file at the project root configures the user behavior level using JSON:
 
 ```json
 {
   "mode": "pure",
-  "language": "chs"
+  "userLanguage": "chs"
 }
 ```
 
 - The field name is `mode`, and the alias `level` is also supported; if both are present, they must agree.
 - If the file is missing, empty, or no value is specified, the default is `wild`.
-- `language` controls the interface language: `chs` is Simplified Chinese (the default), and `en` is English. It currently applies to generated apidoc UI and apidoc notices; Go documentation content itself is not translated.
+- `userLanguage` controls the interface language: `chs` is Simplified Chinese (the default), and `en` is English. It currently applies to generated apidoc UI and apidoc notices; Go documentation content itself is not translated.
 - Invalid JSON, an unknown mode, an invalid language, or conflicting configuration causes an error during transpilation.
-- `fgo init` generates a default `.fgo/fgoflags` (`{"mode":"wild","language":"chs"}`).
+- `fgo init` generates `fgo.json`; without global defaults, its top level contains `"mode": "wild"` and `"userLanguage": "chs"`, along with the default tasks.
+
+`fgo` also reads `~/.fgo/fgo.json` as optional global defaults. It only uses fields such as `mode` / `level` and `userLanguage` (any `scripts` there are ignored). Precedence is: project-root `fgo.json` > `~/.fgo/fgo.json` > built-in defaults (`wild` / `chs`); fields omitted from the project file inherit from the global file. `fgo init` resolves the global defaults first and writes the resulting values into the new project's `fgo.json`.
+
 
 | Mode | Behavior |
 |---|---|

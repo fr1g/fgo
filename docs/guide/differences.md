@@ -4,7 +4,7 @@
 
 ## 用户模式
 
-FGO 支持三种用户模式，通过项目根目录 `.fgo/fgoflags`（JSON）切换：`wild` 为默认现状，`pure` 严格限制只能使用 FGO 语法和正式名称（Go 原样块只警告，class 只接受 `this`），`learner` 保留 FGO 兜底但把 Go 使用注意事项作为翻译期警告输出。详见[方言规范的“用户模式”](/spec/index)。
+FGO 支持三种用户模式，通过项目根目录 `fgo.json`（JSON）切换：`wild` 为默认现状，`pure` 严格限制只能使用 FGO 语法和正式名称（Go 原样块只警告，class 只接受 `this`），`learner` 保留 FGO 兜底但把 Go 使用注意事项作为翻译期警告输出。详见[方言规范的“用户模式”](/spec/index)。
 
 ## 总表
 
@@ -458,6 +458,6 @@ import {
 ## 构建
 
 - `.fgo` 不直接交给 Go 编译器，先生成 `.gengo/`。
-- `.gengo` 是临时影子模块；`.fgo/docs/` 等 `.fgo` 生成物同样不应提交。`fgo init` 会把 `.gengo/` 与 `.fgo/*` 加入 `.gitignore`，但保留 `.fgo/fgoflags` 和 `.fgo/itsmygo/`；手工创建的项目需要自行添加这些规则。
+- `.gengo` 是临时影子模块；`.fgo/docs/` 等 `.fgo` 生成物同样不应提交。`fgo init` 会把 `.gengo/` 与 `.fgo/*` 加入 `.gitignore`，但保留 `.fgo/itsmygo/`；根目录 `fgo.json` 不受影响，手工创建的项目需要自行添加这些规则。
 - 可用 `fgo run/build/test`；`fgo run <任务名>` 执行 `fgo.json` 任务，`fgo run --list` 列出任务。
 - 可通过 `go tool fgo` 运行，项目无需放二进制。

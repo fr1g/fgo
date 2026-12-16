@@ -132,4 +132,4 @@ You can also use a globally installed `fgo run .`. The styles for chapters 7 and
 
 `02-standard-input-scan/` is the extended FGO project for chapter 2 using `Format.Scan` + `out`; `02-standard-input-scan-go/` is a plain Go counterpart of the same process, run with `go run .`.
 
-Each example project includes a corresponding `.gitignore`: it ignores `.gengo/`, `/app`, and `.fgo/*`, and keeps `.fgo/fgoflags` and `.fgo/itsmygo/`.
+Each example project includes a corresponding `.gitignore`: it ignores `.gengo/`, `/app`, and `.fgo/*`, and keeps `.fgo/itsmygo/`; the root `fgo.json` is not affected.

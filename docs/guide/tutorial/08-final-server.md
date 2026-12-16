@@ -60,7 +60,6 @@ fgo run .
 ```text
 fgo-site/
 ├── .fgo/
-│   ├── fgoflags
 │   └── itsmygo/
 │       └── net/
 │           └── http.itsmygo
@@ -78,7 +77,7 @@ fgo-site/
 
 逐项做一遍下面的检查：
 
-1. `.fgo/fgoflags` 仍然写着 `"mode": "pure"` 和 `"language": "chs"`；`fgo run .` 没有模式错误或转译错误，除构建信息外还能看到程序输出。
+1. `fgo.json` 仍然写着 `"mode": "pure"` 和 `"userLanguage": "chs"`；`fgo run .` 没有模式错误或转译错误，除构建信息外还能看到程序输出。
 2. 浏览器打开 `http://localhost:8080/` 能看到带样式的页面，点击按钮后次数增加。
 3. 直接访问 `http://localhost:8080/app.js` 得到 `200`，访问 `http://localhost:8080/style.css` 或不存在的路径得到 `404`。
 4. 把配置中的目录临时清空后运行，程序只打印未设置目录的提示并结束；改回 `"web"` 后恢复。

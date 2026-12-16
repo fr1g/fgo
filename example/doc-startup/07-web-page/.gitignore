@@ -1,5 +1,4 @@
 .gengo/
 /app
 .fgo/*
-!.fgo/fgoflags
 !.fgo/itsmygo/
