@@ -1,0 +1,6 @@
+http = HTTP
+HandleFunc = HandleFunc
+ListenAndServe = ListenAndServe
+ResponseWriter = ResponseWriter
+Request = Request
+Hijacker = Hijacker

@@ -1,0 +1,452 @@
+package main
+
+import {
+    Base64,
+    Errors,
+    Format,
+    HTTP,
+    IO,
+    JSON,
+    Net,
+    OS,
+    SHA1,
+    String,
+    Sync,
+    Time,
+    UTF8,
+}
+
+type LoginRequest struct {
+    Invite: string `json:"invite"`
+    Name: string `json:"name"`
+}
+
+type LoginResponse struct {
+    Token: string `json:"token"`
+    Name: string `json:"name"`
+}
+
+type JoinRequest struct {
+    Room: string `json:"room"`
+}
+
+type JoinResponse struct {
+    Name: string `json:"name"`
+    Room: string `json:"room"`
+}
+
+type ErrorResponse struct {
+    Error: string `json:"error"`
+}
+
+type Session struct {
+    Token: string
+    Name: string
+    Room: string
+}
+
+type ChatClient struct {
+    Name: string
+    Connection: Net.Connection
+}
+
+type ChatRoom struct {
+    Name: string
+    Clients: ChatClient/[]
+}
+
+type Backend struct {
+    Invite: string
+    Guard: Sync.Mutex
+    Sessions: Session/[]
+    Rooms: ChatRoom/[]
+}
+
+var backend: Backend
+
+function validateInvite(provided: string, expected: string) throws err {
+    if provided == "" {
+        err = Errors.New("invite code is required")
+        return
+    }
+    if provided != expected {
+        err = Errors.New("invalid invite code")
+    }
+}
+
+function (backend: *Backend) CreateSession(name: string) returns (token: string) {
+    backend.Guard.Lock()
+    token = Format.FormatText("token-%s-%d", name, Time.Now().UnixNano())
+    backend.Sessions = append(backend.Sessions, Session{Token: token, Name: name, Room: ""})
+    backend.Guard.Unlock()
+    return
+}
+
+function (backend: *Backend) FindSession(token: string) returns (session: Session, ok: bool) {
+    backend.Guard.Lock()
+    for (let index = 0; index < len(backend.Sessions); index++) {
+        if backend.Sessions[index].Token == token {
+            session = backend.Sessions[index]
+            ok = true
+            break
+        }
+    }
+    backend.Guard.Unlock()
+    return
+}
+
+function (backend: *Backend) JoinRoom(token: string, roomName: string) returns (session: Session, ok: bool) {
+    backend.Guard.Lock()
+    for (let index = 0; index < len(backend.Sessions); index++) {
+        if backend.Sessions[index].Token == token {
+            backend.Sessions[index].Room = roomName
+            session = backend.Sessions[index]
+            ok = true
+            break
+        }
+    }
+    if ok {
+        let roomExists = false
+        for (let index = 0; index < len(backend.Rooms); index++) {
+            if backend.Rooms[index].Name == roomName {
+                roomExists = true
+                break
+            }
+        }
+        if !roomExists {
+            backend.Rooms = append(backend.Rooms, ChatRoom{Name: roomName, Clients: ChatClient/[]{}})
+        }
+    }
+    backend.Guard.Unlock()
+    return
+}
+
+function (backend: *Backend) AuthenticateWebSocket(token: string, roomName: string) returns (session: Session, ok: bool) {
+    backend.Guard.Lock()
+    let roomExists = false
+    for (let index = 0; index < len(backend.Rooms); index++) {
+        if backend.Rooms[index].Name == roomName {
+            roomExists = true
+            break
+        }
+    }
+    if roomExists {
+        for (let index = 0; index < len(backend.Sessions); index++) {
+            if backend.Sessions[index].Token == token && backend.Sessions[index].Room == roomName {
+                session = backend.Sessions[index]
+                ok = true
+                break
+            }
+        }
+    }
+    backend.Guard.Unlock()
+    return
+}
+
+function (backend: *Backend) AddClient(roomName: string, client: ChatClient) returns (ok: bool) {
+    backend.Guard.Lock()
+    for (let roomIndex = 0; roomIndex < len(backend.Rooms); roomIndex++) {
+        if backend.Rooms[roomIndex].Name != roomName {
+            continue
+        }
+        for (let clientIndex = 0; clientIndex < len(backend.Rooms[roomIndex].Clients); clientIndex++) {
+            if backend.Rooms[roomIndex].Clients[clientIndex].Name == client.Name {
+                backend.Guard.Unlock()
+                return false
+            }
+        }
+        backend.Rooms[roomIndex].Clients = append(backend.Rooms[roomIndex].Clients, client)
+        backend.Guard.Unlock()
+        return true
+    }
+    backend.Guard.Unlock()
+    return false
+}
+
+function (backend: *Backend) RemoveClient(roomName: string, name: string) {
+    backend.Guard.Lock()
+    for (let roomIndex = 0; roomIndex < len(backend.Rooms); roomIndex++) {
+        if backend.Rooms[roomIndex].Name != roomName {
+            continue
+        }
+        let remaining = ChatClient/[]{}
+        for (let clientIndex = 0; clientIndex < len(backend.Rooms[roomIndex].Clients); clientIndex++) {
+            if backend.Rooms[roomIndex].Clients[clientIndex].Name != name {
+                remaining = append(remaining, backend.Rooms[roomIndex].Clients[clientIndex])
+            }
+        }
+        backend.Rooms[roomIndex].Clients = remaining
+        break
+    }
+    backend.Guard.Unlock()
+}
+
+function (backend: *Backend) Broadcast(roomName: string, message: string) {
+    backend.Guard.Lock()
+    for (let roomIndex = 0; roomIndex < len(backend.Rooms); roomIndex++) {
+        if backend.Rooms[roomIndex].Name != roomName {
+            continue
+        }
+        for (let clientIndex = 0; clientIndex < len(backend.Rooms[roomIndex].Clients); clientIndex++) {
+            writeWebSocketText(backend.Rooms[roomIndex].Clients[clientIndex].Connection, message)
+        }
+        break
+    }
+    backend.Guard.Unlock()
+}
+
+function bearerToken(request: *HTTP.Request) returns (token: string) {
+    let header = request.Header.Get("Authorization")
+    if !String.HasPrefix(header, "Bearer ") {
+        return
+    }
+    token = String.TrimPrefix(header, "Bearer ")
+    return
+}
+
+function addCORS(writer: HTTP.ResponseWriter) {
+    writer.Header().Set("Access-Control-Allow-Origin", "*")
+    writer.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+    writer.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+}
+
+function writeJSON(writer: HTTP.ResponseWriter, status: int, value: any) {
+    writer.Header().Set("Content-Type", "application/json; charset=utf-8")
+    writer.WriteHeader(status)
+    let encoder = JSON.NewEncoder(writer)
+    encoder.Encode(value)
+}
+
+function writeError(writer: HTTP.ResponseWriter, status: int, message: string) {
+    writeJSON(writer, status, ErrorResponse{Error: message})
+}
+
+function handleLogin(writer: HTTP.ResponseWriter, request: *HTTP.Request) {
+    addCORS(writer)
+    if request.Method == "OPTIONS" {
+        writer.WriteHeader(204)
+        return
+    }
+    if request.Method != "POST" {
+        writeError(writer, 405, "method not allowed")
+        return
+    }
+    let payload = LoginRequest{}
+    let decoder = JSON.NewDecoder(request.Body)
+    catch decoder.Decode(out payload) as decodeErr {
+        writeError(writer, 400, "invalid JSON")
+        return
+    }
+    catch validateInvite(payload.Invite, backend.Invite) as inviteErr {
+        writeError(writer, 401, inviteErr.Error())
+        return
+    }
+    if len(payload.Name) == 0 || !UTF8.ValidString(payload.Name) {
+        writeError(writer, 400, "invalid name")
+        return
+    }
+    let token = backend.CreateSession(payload.Name)
+    writeJSON(writer, 200, LoginResponse{Token: token, Name: payload.Name})
+}
+
+function handleJoin(writer: HTTP.ResponseWriter, request: *HTTP.Request) {
+    addCORS(writer)
+    if request.Method == "OPTIONS" {
+        writer.WriteHeader(204)
+        return
+    }
+    if request.Method != "POST" {
+        writeError(writer, 405, "method not allowed")
+        return
+    }
+    let token = bearerToken(request)
+    if token == "" {
+        writeError(writer, 401, "missing bearer token")
+        return
+    }
+    let payload = JoinRequest{}
+    let decoder = JSON.NewDecoder(request.Body)
+    catch decoder.Decode(out payload) as decodeErr {
+        writeError(writer, 400, "invalid JSON")
+        return
+    }
+    let roomName = String.TrimSpace(payload.Room)
+    if roomName == "" || !UTF8.ValidString(roomName) {
+        writeError(writer, 400, "invalid room")
+        return
+    }
+    let session, joined = backend.JoinRoom(token, roomName)
+    if !joined {
+        writeError(writer, 401, "invalid token")
+        return
+    }
+    writeJSON(writer, 200, JoinResponse{Name: session.Name, Room: roomName})
+}
+
+function websocketAccept(key: string) returns (accept: string) {
+    let raw = key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+    let sum = SHA1.Sum([]byte(raw))
+    accept = Base64.StdEncoding.EncodeToString(sum[:])
+    return
+}
+
+function writeWebSocketFrame(connection: Net.Connection, opcode: int, payload: byte/[]) {
+    let length = len(payload)
+    var header: byte[4]
+    header[0] = byte(0x80 | opcode)
+    if length < 126 {
+        header[1] = byte(length)
+        connection.Write(header[:2])
+    } else if length <= 65535 {
+        header[1] = 126
+        header[2] = byte(length >> 8)
+        header[3] = byte(length & 0xFF)
+        connection.Write(header[:4])
+    } else {
+        return
+    }
+    if length > 0 {
+        connection.Write(payload)
+    }
+}
+
+function writeWebSocketText(connection: Net.Connection, text: string) {
+    let payload = []byte(text)
+    writeWebSocketFrame(connection, 0x1, payload)
+}
+
+function readWebSocketText(connection: Net.Connection) returns (text: string, ok: bool) {
+    for {
+        var header: byte[2]
+        let headerCount, headerErr = IO.ReadFull(connection, header[:])
+        if headerErr != null || headerCount != 2 {
+            ok = false
+            return
+        }
+        let opcode = int(header[0] & 0x0F)
+        let masked = (header[1] & 0x80) != 0
+        let length = int(header[1] & 0x7F)
+        if length == 126 {
+            var extended: byte[2]
+            let extendedCount, extendedErr = IO.ReadFull(connection, extended[:])
+            if extendedErr != null || extendedCount != 2 {
+                ok = false
+                return
+            }
+            length = int(extended[0])<<8 | int(extended[1])
+        }
+        if length == 127 || length > 2048 {
+            ok = false
+            return
+        }
+        var mask: byte[4]
+        if masked {
+            let maskCount, maskErr = IO.ReadFull(connection, mask[:])
+            if maskErr != null || maskCount != 4 {
+                ok = false
+                return
+            }
+        }
+        var payload: byte[2048]
+        let payloadCount, payloadErr = IO.ReadFull(connection, payload[:length])
+        if payloadErr != null || payloadCount != length {
+            ok = false
+            return
+        }
+        if masked {
+            for (let index = 0; index < length; index++) {
+                payload[index] = payload[index] ^ mask[index % 4]
+            }
+        }
+        if opcode == 0x8 {
+            ok = false
+            return
+        }
+        if opcode == 0x9 {
+            writeWebSocketFrame(connection, 0xA, payload[:length])
+            continue
+        }
+        if opcode == 0xA {
+            continue
+        }
+        if opcode != 0x1 {
+            continue
+        }
+        text = string(payload[:length])
+        ok = true
+        return
+    }
+}
+
+function handleWebSocket(writer: HTTP.ResponseWriter, request: *HTTP.Request) {
+    addCORS(writer)
+    if request.Method != "GET" {
+        writeError(writer, 405, "method not allowed")
+        return
+    }
+    let token = request.URL.Query().Get("token")
+    let roomName = request.URL.Query().Get("room")
+    let session, authorized = backend.AuthenticateWebSocket(token, roomName)
+    if !authorized {
+        writeError(writer, 401, "invalid token or room")
+        return
+    }
+    let key = request.Header.Get("Sec-WebSocket-Key")
+    if key == "" {
+        writeError(writer, 400, "missing websocket key")
+        return
+    }
+    if using (hijacker, hijackOK = writer.(HTTP.Hijacker)) {
+        let connection, buffered, hijackErr = hijacker.Hijack()
+        if hijackErr != null {
+            return
+        }
+        _ = buffered
+        let accept = websocketAccept(key)
+        Format.WriteFormatted(connection, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n", accept)
+        let client = ChatClient{Name: session.Name, Connection: connection}
+        if !backend.AddClient(roomName, client) {
+            writeWebSocketText(connection, "ERR name already taken")
+            connection.Close()
+            return
+        }
+        writeWebSocketText(connection, "OK " + session.Name + " joined " + roomName)
+        backend.Broadcast(roomName, "[" + session.Name + "] joined")
+        for {
+            let message, readOK = readWebSocketText(connection)
+            if !readOK {
+                break
+            }
+            if !UTF8.ValidString(message) {
+                writeWebSocketText(connection, "ERR invalid UTF-8")
+                continue
+            }
+            if message == "" {
+                continue
+            }
+            backend.Broadcast(roomName, "[" + session.Name + "] " + message)
+        }
+        backend.RemoveClient(roomName, session.Name)
+        backend.Broadcast(roomName, "[" + session.Name + "] left")
+        connection.Close()
+        return
+    }
+    writeError(writer, 500, "websocket hijack not supported")
+}
+
+function main() {
+    let args = OS.Args
+    if len(args) != 3 {
+        Format.PrintLine("usage: go tool fgo run . -- <port> <invite>")
+        OS.Exit(2)
+    }
+    backend = Backend{Invite: args[2], Guard: Sync.Mutex{}, Sessions: Session/[]{}, Rooms: ChatRoom/[]{}}
+    HTTP.HandleFunc("/api/login", handleLogin)
+    HTTP.HandleFunc("/api/join", handleJoin)
+    HTTP.HandleFunc("/ws", handleWebSocket)
+    Format.PrintLine("chat web backend listening on 0.0.0.0:" + args[1])
+    catch HTTP.ListenAndServe("0.0.0.0:"+args[1], null) as listenErr {
+        Format.PrintLine("backend error:", listenErr)
+        OS.Exit(1)
+    }
+}

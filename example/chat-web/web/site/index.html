@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>FGO Web Chat</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <main class="shell">
+        <header>
+            <h1>FGO Web Chat</h1>
+            <p class="hint">Enter the chat backend address, then log in, join, and chat over WebSocket.</p>
+        </header>
+        <section id="login-panel" class="panel">
+            <label>Server address
+                <input id="server" type="text" placeholder="host:port" autocomplete="off" spellcheck="false">
+            </label>
+            <label>Invite code
+                <input id="invite" type="password" autocomplete="off">
+            </label>
+            <label>Name
+                <input id="name" type="text" maxlength="32" autocomplete="off">
+            </label>
+            <label>Room
+                <input id="room" type="text" value="lobby" maxlength="32">
+            </label>
+            <button id="login-button" type="button">Login and Join</button>
+            <p id="status" class="status" role="status"></p>
+        </section>
+        <section id="chat-panel" class="panel" hidden>
+            <div class="meta">
+                Room: <strong id="room-label"></strong>
+                <span>You: <strong id="name-label"></strong></span>
+            </div>
+            <div id="messages" class="messages" aria-live="polite"></div>
+            <form id="message-form" class="composer">
+                <input id="message-input" type="text" placeholder="Type a message" autocomplete="off">
+                <button type="submit">Send</button>
+            </form>
+        </section>
+    </main>
+    <script src="app.js"></script>
+</body>
+</html>

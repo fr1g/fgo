@@ -1,0 +1,4 @@
+.gengo/
+/app
+.fgo/*
+!.fgo/itsmygo/

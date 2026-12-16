@@ -1,0 +1,3 @@
+ListenAndServe = Listen
+FileServer = ServeFiles
+Dir = Directory

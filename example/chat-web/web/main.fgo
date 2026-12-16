@@ -1,0 +1,19 @@
+package main
+
+import {
+    Format,
+    HTTP,
+    OS,
+}
+
+function main() {
+    let port = "8080"
+    if len(OS.Args) > 1 {
+        port = OS.Args[1]
+    }
+    let address = "0.0.0.0:" + port
+    Format.PrintLine("web server listening on " + address)
+    catch HTTP.Listen(address, HTTP.ServeFiles(HTTP.Directory("site"))) as listenErr {
+        Format.PrintLine("web server error:", listenErr)
+    }
+}

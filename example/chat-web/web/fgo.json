@@ -1,0 +1,9 @@
+{
+  "mode": "pure",
+  "userLanguage": "chs",
+  "scripts": {
+    "dev": ["run", "."],
+    "build": ["build", "-o", "./app", "."],
+    "test": ["test", "./..."]
+  }
+}

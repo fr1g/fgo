@@ -1,0 +1,230 @@
+package main
+
+import {
+    BufferIO,
+    Errors,
+    Format,
+    Net,
+    OS,
+    String,
+    Sync,
+    UTF8,
+}
+
+type Messenger interface {
+    Send(message: string)
+}
+
+class Client realize Messenger {
+    Name: string
+    Connection: Net.Connection
+
+    function Send(message: string) {
+        Format.WriteLine(this.Connection, message)
+    }
+}
+
+type Room struct {
+    Invite: string
+    Clients: Client/[]
+    Guard: Sync.Mutex
+}
+
+function (room: *Room) Join(client: Client) returns (ok: bool) {
+    room.Guard.Lock()
+    for (let index = 0; index < len(room.Clients); index++) {
+        if room.Clients[index].Name == client.Name {
+            room.Guard.Unlock()
+            return false
+        }
+    }
+    room.Clients = append(room.Clients, client)
+    room.Guard.Unlock()
+    return true
+}
+
+function (room: *Room) Remove(name: string) {
+    room.Guard.Lock()
+    let remaining = Client/[]{}
+    for (let index = 0; index < len(room.Clients); index++) {
+        if room.Clients[index].Name != name {
+            remaining = append(remaining, room.Clients[index])
+        }
+    }
+    room.Clients = remaining
+    room.Guard.Unlock()
+}
+
+function (room: *Room) Broadcast(message: string) {
+    room.Guard.Lock()
+    for (let index = 0; index < len(room.Clients); index++) {
+        room.Clients[index].Send(message)
+    }
+    room.Guard.Unlock()
+}
+
+function validateInvite(provided: string, expected: string) throws err {
+    if provided == "" {
+        err = Errors.New("invite code is required")
+        return
+    }
+    if provided != expected {
+        err = Errors.New("invalid invite code")
+    }
+}
+
+function handleConnection(room: *Room, connection: Net.Connection) {
+    predict {
+        if using (recovered = recover()) {
+            Format.PrintLine("connection panic recovered:", recovered)
+        }
+    }
+    let scanner = BufferIO.NewScanner(connection)
+    if !scanner.Scan() {
+        connection.Close()
+        return
+    }
+    let fields = String.Fields(scanner.Text())
+    if len(fields) != 3 || fields[0] != "JOIN" {
+        Format.WriteLine(connection, "ERR invalid handshake")
+        connection.Close()
+        return
+    }
+    let invite = fields[1]
+    let name = fields[2]
+    catch validateInvite(invite, room.Invite) as inviteErr {
+        Format.WriteLine(connection, "ERR " + inviteErr.Error())
+        connection.Close()
+        return
+    }
+    if name == "" || !UTF8.ValidString(name) {
+        Format.WriteLine(connection, "ERR invalid name")
+        connection.Close()
+        return
+    }
+    let client = Client{Name: name, Connection: connection}
+    if !room.Join(client) {
+        Format.WriteLine(connection, "ERR name already taken")
+        connection.Close()
+        return
+    }
+    Format.WriteLine(connection, "OK joined as " + name)
+    room.Broadcast("[" + name + "] joined")
+    for scanner.Scan() {
+        let message = scanner.Text()
+        if message == "" {
+            continue
+        }
+        if !UTF8.ValidString(message) {
+            Format.WriteLine(connection, "ERR invalid UTF-8")
+            continue
+        }
+        room.Broadcast("[" + name + "] " + message)
+    }
+    room.Remove(name)
+    room.Broadcast("[" + name + "] left")
+    connection.Close()
+}
+
+function serve(port: string, invite: string) throws err {
+    let room = Room{Invite: invite, Clients: Client/[]{}, Guard: Sync.Mutex{}}
+    let listener = Net.Listen("tcp", "0.0.0.0:" + port)
+    catch listener as listenErr {
+        err = listenErr
+        return
+    }
+    Format.PrintLine("chat server listening on 0.0.0.0:" + port)
+    for {
+        let connection = listener.Accept()
+        catch connection as acceptErr {
+            Format.PrintLine("accept failed:", acceptErr)
+            continue
+        }
+        dispatch handleConnection(&room, connection)
+    }
+}
+
+async function readStream(scanner: *BufferIO.Scanner, connection: Net.Connection, callback() finished) {
+    for scanner.Scan() {
+        Format.PrintLine(scanner.Text())
+    }
+    finished()
+}
+
+function join(server: string, invite: string, name: string) throws err {
+    if name == "" || !UTF8.ValidString(name) {
+        err = Errors.New("name must be valid UTF-8")
+        return
+    }
+    let connection = Net.Dial("tcp", server)
+    catch connection as dialErr {
+        err = dialErr
+        return
+    }
+    let scanner = BufferIO.NewScanner(connection)
+    Format.WriteLine(connection, "JOIN " + invite + " " + name)
+    if !scanner.Scan() {
+        err = Errors.New("server closed connection")
+        connection.Close()
+        return
+    }
+    let response = scanner.Text()
+    if !String.HasPrefix(response, "OK") {
+        err = Errors.New(response)
+        connection.Close()
+        return
+    }
+    Format.PrintLine(response)
+    readStream(scanner, connection, function() {
+        connection.Close()
+    })
+    for {
+        let line = Format.ReadLine()
+        catch line as inputErr {
+            connection.Close()
+            return
+        }
+        if line == "/quit" {
+            connection.Close()
+            return
+        }
+        if !UTF8.ValidString(line) {
+            Format.PrintLine("input is not valid UTF-8")
+            continue
+        }
+        Format.WriteLine(connection, line)
+    }
+}
+
+function main() {
+    let args = OS.Args
+    if len(args) < 2 {
+        Format.PrintLine("usage: fgo run . serve <port> <invite>")
+        Format.PrintLine("       fgo run . join <host:port> <invite> <name>")
+        OS.Exit(2)
+    }
+    if args[1] == "serve" {
+        if len(args) != 4 {
+            Format.PrintLine("usage: fgo run . serve <port> <invite>")
+            OS.Exit(2)
+        }
+        catch serve(args[2], args[3]) as serveErr {
+            Format.PrintLine("server error:", serveErr)
+            OS.Exit(1)
+        }
+        return
+    }
+    if args[1] == "join" {
+        if len(args) != 5 {
+            Format.PrintLine("usage: fgo run . join <host:port> <invite> <name>")
+            OS.Exit(2)
+        }
+        catch join(args[2], args[3], args[4]) as joinErr {
+            Format.PrintLine("join error:", joinErr)
+            OS.Exit(1)
+        }
+        return
+    }
+    Format.PrintLine("unknown command:", args[1])
+    OS.Exit(2)
+}

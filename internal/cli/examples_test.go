@@ -221,8 +221,19 @@ func TestDocStartupServers(t *testing.T) {
 /// Agent:::copyExampleProject copy one example into a temporary module
 func copyExampleProject(t *testing.T, repoRoot, name string) string {
 	t.Helper()
+	return copyProjectFrom(t, filepath.Join(repoRoot, "example", "doc-startup", name))
+}
+
+/// Agent:::copyChatRoomProject copy the chat room example into a temporary module
+func copyChatRoomProject(t *testing.T, repoRoot string) string {
+	t.Helper()
+	return copyProjectFrom(t, filepath.Join(repoRoot, "example", "chat-room"))
+}
+
+/// Agent:::copyProjectFrom copy one example directory into a temporary module
+func copyProjectFrom(t *testing.T, source string) string {
+	t.Helper()
 	isolateHome(t)
-	source := filepath.Join(repoRoot, "example", "doc-startup", name)
 	target := t.TempDir()
 	err := filepath.WalkDir(source, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {

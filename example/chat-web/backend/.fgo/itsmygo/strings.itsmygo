@@ -1,0 +1,4 @@
+strings = String
+HasPrefix = HasPrefix
+TrimPrefix = TrimPrefix
+TrimSpace = TrimSpace
