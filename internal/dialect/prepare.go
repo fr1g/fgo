@@ -45,9 +45,17 @@ type Prepared struct {
 
 // PrepareOptions configure preprocessing behavior.
 type PrepareOptions struct {
-	Resolver ImportNameResolver
-	Mode     fgoflags.Mode
+	Resolver          ImportNameResolver
+	CallResults       CallResultResolver
+	TypeMethodResults TypeMethodResultResolver
+	Mode              fgoflags.Mode
 }
+
+// CallResultResolver resolves a package member's result list.
+type CallResultResolver func(importPath string, member string) (count int, lastIsError bool, ok bool)
+
+// TypeMethodResultResolver resolves a named type method's result list.
+type TypeMethodResultResolver func(importPath string, typeName string, method string) (count int, lastIsError bool, ok bool)
 
 // Error is a dialect error with a source location.
 type Error struct {
@@ -195,7 +203,7 @@ func PrepareWithOptions(filename string, source []byte, options PrepareOptions) 
 	if err != nil {
 		return nil, err
 	}
-	withoutCatch, err := resolveCatches(filename, withClasses, catches)
+	withoutCatch, err := resolveCatches(filename, withClasses, catches, resolver, options.CallResults, options.TypeMethodResults)
 	if err != nil {
 		return nil, err
 	}
@@ -349,10 +357,11 @@ func scanQuoted(source []byte, start int) (int, error) {
 
 // catchPlaceholder is a catch header that has been replaced by an if marker.
 type catchPlaceholder struct {
-	Marker    string
-	Binding   string
-	ErrorName string
-	Line      int
+	Marker     string
+	Binding    string
+	ErrorName  string
+	Expression string
+	Line       int
 }
 
 // catchExpressionHeader describes catch <expression> as <error> { ... }.
@@ -490,8 +499,18 @@ func rewriteLet(filename string, source []byte) ([]byte, []catchPlaceholder, err
 				exprText := string(source[exprStart:exprEnd])
 				start := positions.offset(tokens[index].pos)
 				end := positions.offset(tokens[header.BraceIndex].pos) + 1
-				replacement := "if " + errorName + " := " + exprText + "; " + errorName + " != nil {"
-				edits = append(edits, Edit{Start: start, End: end, Replace: []byte(replacement)})
+				marker := fmt.Sprintf("__fgo_catch_%s_%d", nonce, len(catches))
+				for bytes.Contains(source, []byte(marker)) {
+					nonce = markerNonce()
+					marker = fmt.Sprintf("__fgo_catch_%s_%d", nonce, len(catches))
+				}
+				edits = append(edits, Edit{Start: start, End: end, Replace: []byte("if " + marker + " {")})
+				catches = append(catches, catchPlaceholder{
+					Marker:     marker,
+					ErrorName:  errorName,
+					Expression: exprText,
+					Line:       positions.fset.Position(tokens[index].pos).Line,
+				})
 				index = header.BraceIndex
 				continue
 			}

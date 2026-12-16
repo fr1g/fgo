@@ -252,11 +252,33 @@ if numberErr != nil {
 }
 ```
 
-如果函数只返回 `error`，没有额外的普通返回值，可以省略 `let`：
+返回值可以有多个，只要最后一个返回值是 `error`，就可以在 `let` 或赋值语句后写 `catch`；`catch` 的绑定名可以匹配左侧任意一个变量，错误变量会追加到左侧末尾：
+
+```fgo
+let score, name = readPair()
+catch score as pairErr {
+    panic(pairErr)
+}
+```
+
+会转译为：
+
+```go
+score, name, pairErr := readPair()
+if pairErr != nil {
+    panic(pairErr)
+}
+```
+
+也可以省略 `let`，直接对表达式写 `catch`。表达式返回多少个值都可以，只要最后一个返回值是 `error`；前面的普通返回值会被丢弃：
 
 ```fgo
 catch useFunction() as err {
     panic(err)
+}
+
+catch readPair() as pairErr {
+    panic(pairErr)
 }
 ```
 
@@ -266,15 +288,19 @@ catch useFunction() as err {
 if err := useFunction(); err != nil {
     panic(err)
 }
+
+if _, _, pairErr := readPair(); pairErr != nil {
+    panic(pairErr)
+}
 ```
 
 规则：
 
 - `catch` 有两种形式：
-  - `let value = f()` 或已有变量重新赋值 `value = f()` 后紧跟 `catch value as err { ... }`：`catch` 必须紧跟在只赋值一个变量的 `let` 或赋值语句之后，绑定名与该变量名一致，右侧表达式假定返回 `(value, error)`。`let` 形式生成 `value, err := f()`；赋值形式使用隐藏临时变量 `___temp_err`（多处时依次 `___temp_err_2` 等）生成 `var ___temp_err error; value, ___temp_err = f()` 与 `if err := ___temp_err; err != nil { ... }`，错误变量 `err` 只作用域于 catch 块，不会占用或遮蔽外层同名变量。
-  - `catch <表达式> as <错误名> { ... }`：用于只返回 `error` 的方法或函数调用，不需要前面的 `let`，生成 `if <错误名> := <表达式>; <错误名> != nil { ... }`；错误变量只在该 catch 块内可见。
+  - `let a, b = f()` 或已有变量重新赋值 `a, b = f()` 后紧跟 `catch a as err { ... }`：`catch` 必须紧跟在声明或重新赋值一个或多个变量的 `let`/赋值语句之后，绑定名必须与左侧某个变量名一致，右侧表达式返回列表的最后一项必须是 `error`。`let` 形式把错误变量追加到短声明末尾生成 `a, b, err := f()`；赋值形式使用隐藏临时变量 `___temp_err`（多处时依次 `___temp_err_2` 等）追加到左侧末尾生成 `var ___temp_err error; a, b, ___temp_err = f()` 与 `if err := ___temp_err; err != nil { ... }`，错误变量 `err` 只作用域于 catch 块，不会占用或遮蔽外层同名变量。
+  - `catch <表达式> as <错误名> { ... }`：只要方法或函数调用的返回列表最后一项是 `error`，不需要前面的 `let` 也能捕获。只有一个 `error` 结果时生成 `if <错误名> := <表达式>; <错误名> != nil { ... }`；有多个结果时为普通返回值补 `_`，例如 `if _, _, <错误名> := <表达式>; <错误名> != nil { ... }`；错误变量只在该 catch 块内可见。
 - catch 头必须在同一行，`{` 不能换行。
-- 错误变量不能是 `_`，也不能与绑定变量同名；表达式形式还必须提供非空表达式。
+- 错误变量不能是 `_`，也不能与前一语句左侧的任一变量同名；表达式形式还必须提供非空表达式。
 - `let` 绑定形式的错误变量在当前作用域可见，catch 之后仍可使用；重新赋值绑定形式和表达式形式的错误变量作用域限于 catch 块，catch 之后不可见，因此外层可以自由声明和使用同名变量。隐藏临时变量按文件内顺序命名，避免冲突。
 - catch 块只在错误非 nil 时执行；若它正常结束，执行继续，绑定形式的 value 可能是零值。
 - 不支持 `if`/`for`/`switch` 初始化语句中的 `let` 或赋值后接 catch。

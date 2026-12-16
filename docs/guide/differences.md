@@ -121,10 +121,32 @@ catch value as err {
 }
 ```
 
-`let` 是 `:=` 的替代，`:=` 在 FGO 中是错误（`@` 原样块内除外）。`catch` 支持紧跟在只声明一个变量的 `let` 或单变量重新赋值后面的绑定形式，也支持只返回 `error` 的表达式形式：
+`let` 是 `:=` 的替代，`:=` 在 FGO 中是错误（`@` 原样块内除外）。`catch` 支持紧跟在声明一个或多个变量的 `let` 或重新赋值后面的绑定形式，也支持返回列表以 `error` 结尾的表达式形式；返回值可以有多个，只要最后一个是 `error`。绑定形式会把错误变量追加到左侧末尾：
+
+```fgo
+let score, name = readPair()
+catch score as err {
+    panic(err)
+}
+```
+
+对应 Go：
+
+```go
+score, name, err := readPair()
+if err != nil {
+    panic(err)
+}
+```
+
+只返回 `error` 时可以直接对表达式写 `catch`；有多个返回值时，前面的普通返回值会丢弃为 `_`：
 
 ```fgo
 catch useFunction() as err {
+    panic(err)
+}
+
+catch readPair() as err {
     panic(err)
 }
 ```

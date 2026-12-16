@@ -63,11 +63,33 @@ if err := ___temp_err; err != nil {
 
 The error variable `err` is visible only inside the catch block, so outer scopes can still freely declare their own `err` variable; hidden temporaries are allocated as `___temp_err`, `___temp_err_2`, … and will not conflict.
 
-When a function only returns `error`, you can write `catch` directly on the call without `let`:
+A call can return multiple values as long as the last result is `error`; a `let` or assignment followed by `catch` still works:
+
+```fgo
+let score, name = readPair()
+catch score as pairErr {
+    panic(pairErr)
+}
+```
+
+Generates:
+
+```go
+score, name, pairErr := readPair()
+if pairErr != nil {
+    panic(pairErr)
+}
+```
+
+You can also write `catch` directly on the call without `let`; the expression may return any number of values as long as the last one is `error`, and ordinary results are discarded with `_`:
 
 ```fgo
 catch useFunction() as err {
     panic(err)
+}
+
+catch readPair() as pairErr {
+    panic(pairErr)
 }
 ```
 
@@ -77,14 +99,18 @@ Generates:
 if err := useFunction(); err != nil {
     panic(err)
 }
+
+if _, _, pairErr := readPair(); pairErr != nil {
+    panic(pairErr)
+}
 ```
 
 Restrictions:
 
-- The binding form `catch value as err { ... }` supports a single-variable `let` or single-variable reassignment immediately before it; the binding name must match the value variable of the previous statement, assuming the right-hand side returns `(value, error)`. In the `let` form, the error variable is visible in the current scope; the reassignment form is generated through the hidden temporary `___temp_err` and `if err := ___temp_err; err != nil`, so the error variable is scoped only to the catch block, does not take the outer `err` name, and does not shadow outer variables.
-- The expression form `catch <expression> as <errName> { ... }` is for method/function calls that only return `error`, generating `if <errName> := <expression>; <errName> != nil { ... }`; the error variable is scoped to the catch block, and the expression cannot be empty.
+- The binding form `catch value as err { ... }` supports a `let` or reassignment with one or more variables immediately before it; the binding name must match one of the variables on the left side of the previous statement, and the last result of the right-hand side must be `error`. In the `let` form, the error variable is appended to the end of the left side and is visible in the current scope; the reassignment form appends the hidden temporary `___temp_err` to the end of the left side and generates `if err := ___temp_err; err != nil`, so the error variable is scoped only to the catch block, does not take the outer `err` name, and does not shadow outer variables.
+- The expression form `catch <expression> as <errName> { ... }` is for method/function calls whose return list ends with `error`; with a single `error` result it generates `if <errName> := <expression>; <errName> != nil { ... }`, and with multiple results it fills ordinary results with `_`; the error variable is scoped to the catch block, and the expression cannot be empty.
 - The header must be on one line.
-- The error variable cannot be `_`, nor have the same name as the bound variable.
+- The error variable cannot be `_`, nor have the same name as any variable on the left side of the previous statement.
 
 ## Format.ReadLine
 

@@ -184,8 +184,10 @@ func (c *Context) Transpile(filename string, source []byte, linePath string) (re
 	}()
 	mode := c.effectiveMode()
 	prepared, err := dialect.PrepareWithOptions(filename, source, dialect.PrepareOptions{
-		Resolver: c.resolveImportName,
-		Mode:     mode,
+		Resolver:          c.resolveImportName,
+		CallResults:       c.resolveCallResults,
+		TypeMethodResults: c.resolveTypeMethodResults,
+		Mode:              mode,
 	})
 	if err != nil {
 		return nil, err

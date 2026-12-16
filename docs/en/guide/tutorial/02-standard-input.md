@@ -95,10 +95,14 @@ Go requires you to write `&name` explicitly on every call. FGO folds this addres
 
 ```fgo
 var name: string
-let count, scanErr = Format.Scan(out name)
+let count = Format.Scan(out name)
+catch count as scanErr {
+    Format.PrintLine("Failed to read input: ", scanErr)
+    return
+}
 ```
 
-`out name` means "pass the address of this existing variable"; the function writes directly back to the original `name` through the address. It does not copy the contents of `name`, nor does it declare a new variable. These two lines correspond to Go's `var name string` and `fmt.Scan(&name)`; after compilation, the argument is equivalent to `&name`. FGO's `out` can appear only in the argument position of a function call. For the detailed rules, see [Out Address Passing in Basic Syntax](/en/guide/syntax#out-address-passing).
+`out name` means "pass the address of this existing variable"; the function writes directly back to the original `name` through the address. It does not copy the contents of `name`, nor does it declare a new variable. Here `var name: string` and `let count = Format.Scan(out name)` correspond to Go's `var name string` and `fmt.Scan(&name)`; `count` receives the number of items read, and the immediately following `catch count as scanErr` catches the error from the same call, matching the `ReadLine` style from the previous section. After compilation, the argument is equivalent to `&name`. FGO's `out` can appear only in the argument position of a function call. For the detailed rules, see [Out Address Passing in Basic Syntax](/en/guide/syntax#out-address-passing).
 
 The original name `Scan` is already a valid FGO formal name, and the built-in table explicitly registers it as an official name, so **pure** mode can use `Format.Scan` directly without creating a project mapping table for it. Change `main.fgo` to the extended version below and it will run. Green marks lines added relative to the main program, and red marks deleted lines; the copy button skips red lines:
 

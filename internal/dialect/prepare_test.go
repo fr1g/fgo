@@ -282,7 +282,7 @@ func TestCatchErrors(t *testing.T) {
 	}{
 		{"mismatch", "package main\nfunc main() {\n    let value = f()\n    catch other as err {\n        panic(err)\n    }\n}\n"},
 		{"notdirect", "package main\nfunc main() {\n    let value = f()\n    _ = value\n    catch value as err {\n        panic(err)\n    }\n}\n"},
-		{"multi", "package main\nfunc main() {\n    let a, b = f()\n    catch a as err {\n        panic(err)\n    }\n}\n"},
+		{"multicollision", "package main\nfunc main() {\n    let a, b = f()\n    catch a as b {\n        panic(b)\n    }\n}\n"},
 		{"blankerror", "package main\nfunc main() {\n    let value = f()\n    catch value as _ {\n    }\n}\n"},
 		{"same", "package main\nfunc main() {\n    let value = f()\n    catch value as value {\n    }\n}\n"},
 		{"multilineheader", "package main\nfunc main() {\n    let value = f()\n    catch value as err\n    {\n        panic(err)\n    }\n}\n"},
@@ -297,6 +297,62 @@ func TestCatchErrors(t *testing.T) {
 				t.Fatalf("Prepare accepted invalid catch %q", testCase.name)
 			}
 		})
+	}
+}
+
+/// Agent:::TestCatchMultiValueLet support multi-value let catch
+func TestCatchMultiValueLet(t *testing.T) {
+	source := []byte(`package main
+
+function multi() returns (a: int, b: string) throws err {
+    return 1, "x"
+}
+
+function main() {
+    let a, b = multi()
+    catch a as err {
+        panic(err)
+    }
+    Format.PrintLine(a, b)
+}
+`)
+	text, _ := prepareAndParseGo(t, "main.fgo", source)
+	for _, expected := range []string{"a, b, err := multi()", "if err != nil {", "panic(err)"} {
+		if !strings.Contains(text, expected) {
+			t.Errorf("prepared source does not contain %q\n%s", expected, text)
+		}
+	}
+}
+
+/// Agent:::TestCatchExpressionMultiValue support multi-value pure catch
+func TestCatchExpressionMultiValue(t *testing.T) {
+	source := []byte(`package main
+
+function multi() returns (a: int, b: string) throws err {
+    return 1, "x"
+}
+
+function pair() returns (a: int) throws err {
+    return 1
+}
+
+function main() {
+    catch multi() as err {
+        panic(err)
+    }
+    catch pair() as pairErr {
+        panic(pairErr)
+    }
+}
+`)
+	text, _ := prepareAndParseGo(t, "main.fgo", source)
+	for _, expected := range []string{
+		"if _, _, err := multi(); err != nil {",
+		"if _, pairErr := pair(); pairErr != nil {",
+	} {
+		if !strings.Contains(text, expected) {
+			t.Errorf("prepared source does not contain %q\n%s", expected, text)
+		}
 	}
 }
 
@@ -377,6 +433,32 @@ func main() {
 		if !strings.Contains(text, fragment) {
 			t.Errorf("prepared source does not contain %q:\n%s", fragment, text)
 		}
+	}
+}
+
+/// Agent:::TestControlHeadersWhileTrue lower while true to an unconditional for loop
+func TestControlHeadersWhileTrue(t *testing.T) {
+	source := []byte(`package main
+
+func main() {
+	while true {
+		break
+	}
+	while (true) {
+		break
+	}
+}
+`)
+	prepared, err := Prepare("main.fgo", source)
+	if err != nil {
+		t.Fatalf("Prepare: %v", err)
+	}
+	text := squashSpaces(string(prepared.Source))
+	if strings.Contains(text, "while") || strings.Contains(text, "true") {
+		t.Fatalf("while true was not rewritten:\n%s", text)
+	}
+	if strings.Count(text, "for {") != 2 {
+		t.Fatalf("while true was not lowered to unconditional for loops:\n%s", text)
 	}
 }
 

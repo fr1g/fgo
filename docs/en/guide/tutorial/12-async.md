@@ -14,7 +14,7 @@ The chat server serves multiple clients at once: the accept loop must not stop a
 After accepting a connection, the server does not call the handler directly (which would block the accept loop); it uses `dispatch`:
 
 ```fgo
-for {
+while true {
     let connection = listener.Accept()
     catch connection as acceptErr {
         Format.PrintLine("accept failed:", acceptErr)

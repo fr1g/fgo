@@ -182,6 +182,7 @@ for (let index = 0; index < 3; index++) {
 Rules:
 
 - `while` is equivalent to a `for` with only a condition.
+- `while true` and `while (true)` generate an unconditional `for {}`, preserving Go's terminating-statement semantics.
 - The outer parentheses of `for (...)` are removed, so C-style `for (init; cond; post)` also works.
 - The parentheses in `if (...)` and `switch (...)` are accepted directly by Go syntax and need no extra transformation.
 - `while` is a contextual keyword: at the start of a statement it is treated as a loop keyword. Variable names, concrete method names, and selector names may use `while`; do not name struct fields or interface methods `while`, since they are currently rewritten as loop keywords.
@@ -233,11 +234,33 @@ if numberErr != nil {
 }
 ```
 
-If a function only returns `error` with no extra ordinary return value, you can write `catch` directly on the expression without `let`:
+A call can return multiple values as long as the last result is `error`; a `let` or assignment followed by `catch` still works. The binding name in `catch` may match any variable on the left side, and the error variable is appended to the end of the left side:
+
+```fgo
+let score, name = readPair()
+catch score as pairErr {
+    panic(pairErr)
+}
+```
+
+Generates:
+
+```go
+score, name, pairErr := readPair()
+if pairErr != nil {
+    panic(pairErr)
+}
+```
+
+You can also write `catch` directly on an expression without `let`. The expression may return any number of values as long as the last result is `error`; earlier ordinary results are discarded:
 
 ```fgo
 catch useFunction() as err {
     panic(err)
+}
+
+catch readPair() as pairErr {
+    panic(pairErr)
 }
 ```
 
@@ -247,22 +270,26 @@ Generates:
 if err := useFunction(); err != nil {
     panic(err)
 }
+
+if _, _, pairErr := readPair(); pairErr != nil {
+    panic(pairErr)
+}
 ```
 
 Semantics:
 
-- In the binding form `let value = f(); catch value as err { ... }` or reassignment `value = f(); catch value as err { ... }`, `catch` binds the value variable assigned/declared by the previous statement; the `let` form adds the error variable to the short declaration `value, err := f()`, and the error variable is visible in the current scope; the reassignment form uses a hidden temporary variable `___temp_err` (and `___temp_err_2`, etc. for additional occurrences) to generate `var ___temp_err error; value, ___temp_err = f()` and `if err := ___temp_err; err != nil { ... }`, so the error variable `err` is visible only within the catch block.
-- In the expression form `catch <expression> as <errorName> { ... }`, no ordinary return value is bound; it generates `if <errorName> := <expression>; <errorName> != nil { ... }`. The error variable is visible only within that catch block and is not visible after the catch.
+- In the binding form `let a, b = f(); catch a as err { ... }` or reassignment `a, b = f(); catch a as err { ... }`, the binding name must match one of the variables on the left side of the previous statement. The `let` form appends the error variable to the end of the short declaration, generating `a, b, err := f()`, and the error variable is visible in the current scope. The reassignment form uses a hidden temporary variable `___temp_err` (and `___temp_err_2`, etc. for additional occurrences) to generate `var ___temp_err error; a, b, ___temp_err = f()` and `if err := ___temp_err; err != nil { ... }`, so the error variable `err` is visible only within the catch block.
+- In the expression form `catch <expression> as <errorName> { ... }`, no ordinary return value is bound; the expression is catchable as long as the last result in its return list is `error`. With a single `error` result it generates `if <errorName> := <expression>; <errorName> != nil { ... }`; with multiple results it fills ordinary results with `_`, for example `if _, _, <errorName> := <expression>; <errorName> != nil { ... }`. The error variable is visible only within that catch block and is not visible after the catch.
 - The catch block only executes when the error is non-nil.
 - If the catch block completes normally, execution continues; the value variable in the binding form may be a zero value or an incomplete value, so check it yourself before use.
 - `let` and nested `catch` can continue to be used inside catch blocks.
 
 Restrictions:
 
-- The binding form must immediately follow a statement that declares a single variable or reassigns a single variable, with no other statements in between; the binding name in `catch <binding> as <error> {` must match the value variable name of the previous statement. The assignment form requires a single variable name on the left and a right side returning `(value, error)`.
-- The expression form can be used for a method or function call that returns only `error`, and the expression cannot be empty; the binding form assumes the right-side expression returns `(value, error)`, and the number and types of return values are checked by the Go compiler.
+- The binding form must immediately follow a statement that declares or reassigns one or more variables, with no other statements in between; the binding name in `catch <binding> as <error> {` must match one of the variable names on the left side of the previous statement, and the last result of the right-side expression must be `error`.
+- The expression form can be used for any method or function call whose return list ends with `error`, and the expression cannot be empty; ordinary results before the error are discarded as `_`, and the error result's type must be `error`.
 - The catch header in both forms must be on a single line; `{` cannot be on a new line.
-- The error variable cannot be `_`, cannot have the same name as the binding variable, and cannot use the FGO reserved words `let` or `catch`.
+- The error variable cannot be `_`, cannot have the same name as any variable on the left side of the previous statement, and cannot use the FGO reserved words `let` or `catch`.
 - `let` or assignment followed by `catch` inside `if`/`for`/`switch` initialization statements is not supported.
 - The reassignment form does not declare a user-named error variable in the outer scope; it uses hidden temporary variables `___temp_err`, `___temp_err_2`, ... (avoiding existing identifiers in file order) and makes the error variable effective only inside the catch block via `if <error> := ___temp_err; <error> != nil { ... }`. Therefore, the same error name can be used multiple times in the same scope, and a variable with the same name can be freely declared in the outer scope.
 - `catch` is a contextual keyword; it can still be used as an ordinary identifier elsewhere. `as` also has special meaning only in the catch header.
@@ -573,7 +600,7 @@ Generation examples:
 - `returns` in interface method signatures is currently not supported.
 - If all return values are named, `_ error` or a named error is added automatically; partial naming that mixes named and unnamed values generates a mixed list and reports an error during FGO preprocessing. In `throws` cases, either name all of them or write types for all of them.
 - `void`, `throws`, and `returns` are contextual keywords in return value positions. To use a type with the same name in a return value position, add parentheses, for example `returns (void)`.
-- `catch` applies to functions returning `(value, error)`; for functions returning only error, use ordinary `if` directly.
+- `catch` applies to functions or methods whose return list ends with `error`: the binding form can declare multiple ordinary return values, while the expression form discards ordinary return values; when the only result is `error`, you can write `catch <expression> as <errorName>` directly.
 
 ### 5.3 Return Statement Normalization: Automatic Error Returns and `return from`
 
@@ -930,7 +957,7 @@ It has been confirmed that the `// Code generated` and `//line` headers in gener
 
 ## 9. Current Limitations
 
-- `catch` supports the binding form immediately following a single-variable `let` or single-variable reassignment (init-statement let/assignment is not supported), and also supports directly writing `catch <expression> as <errorName> { ... }` for expressions returning only `error`.
+- `catch` supports the binding form immediately following a one-or-more-variable `let` or reassignment (init-statement let/assignment is not supported), and also supports directly writing `catch <expression> as <errorName> { ... }` as long as the last result in the expression's return list is `error` (ordinary results are discarded as `_`).
 - `??` only supports standalone single-line `let name = a ?? b` or simple assignment `name = a ?? b`; nested expressions, `var` declarations, and condition/argument/return value positions are not supported.
 - Ternary expressions only support standalone single-line single-variable or simple selector assignment: `var` declarations with an explicit type (`var string a = cond ? b : c` / `var a: string = cond ? b : c`), or assignment to an already declared variable (`a = cond ? b : c` / `obj.field = cond ? b : c`, the latter using a `___temp_variable_pick_teritary_<index>` temporary variable); `const`, nested ternaries, other lvalues such as index/call receivers, and other expression positions are not supported.
 - `returns` in interface method signatures is currently not supported.

@@ -78,7 +78,7 @@ function serve(port: string, invite: string) throws err {
         return
     }
     Format.PrintLine("chat server listening on 0.0.0.0:" + port)
-    for {
+    while true {
         let connection = listener.Accept()
         catch connection as acceptErr {
             Format.PrintLine("accept failed:", acceptErr)

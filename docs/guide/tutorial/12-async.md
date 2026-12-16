@@ -14,7 +14,7 @@
 服务端接受连接后不直接调用处理器阻塞当前循环，而是使用 `dispatch`：
 
 ```fgo
-for {
+while true {
     let connection = listener.Accept()
     catch connection as acceptErr {
         Format.PrintLine("accept failed:", acceptErr)

@@ -182,6 +182,7 @@ for (let index = 0; index < 3; index++) {
 规则：
 
 - `while` 等价于只有条件的 `for`。
+- `while true` 和 `while (true)` 会生成无条件的 `for {}`，保留 Go 的终止语句语义。
 - `for (...)` 的外层括号会移除，因此 `for (init; cond; post)` 这种 C 风格写法也可用。
 - `if (...)`、`switch (...)` 的括号由 Go 语法直接接受，不需要额外转换。
 - `while` 是上下文关键字：出现在语句开头时按循环关键字处理。变量名、具体方法名和选择器名可以使用 `while`；结构体字段和接口方法不要用 `while` 命名，它们当前会被当作循环关键字重写。
@@ -233,11 +234,33 @@ if numberErr != nil {
 }
 ```
 
-如果函数只返回 `error`，没有额外普通返回值，可以直接对表达式写 `catch`，不需要 `let`：
+返回值可以有多个，只要最后一个返回值是 `error`，就可以在 `let` 或赋值语句后接 `catch`。`catch` 绑定的名字可以是左侧任意一个变量，错误变量会自动追加到左侧末尾：
+
+```fgo
+let score, name = readPair()
+catch score as pairErr {
+    panic(pairErr)
+}
+```
+
+生成：
+
+```go
+score, name, pairErr := readPair()
+if pairErr != nil {
+    panic(pairErr)
+}
+```
+
+也可以直接对表达式写 `catch`，不需要 `let`。表达式返回多少个值都可以，只要最后一个返回值是 `error`；前面的普通返回值会被丢弃：
 
 ```fgo
 catch useFunction() as err {
     panic(err)
+}
+
+catch readPair() as pairErr {
+    panic(pairErr)
 }
 ```
 
@@ -247,22 +270,26 @@ catch useFunction() as err {
 if err := useFunction(); err != nil {
     panic(err)
 }
+
+if _, _, pairErr := readPair(); pairErr != nil {
+    panic(pairErr)
+}
 ```
 
 语义：
 
-- 绑定形式 `let value = f(); catch value as err { ... }` 或重新赋值 `value = f(); catch value as err { ... }` 中，`catch` 绑定前一个语句赋值/声明的值变量；`let` 形式把错误变量加入短声明 `value, err := f()`，错误变量在当前作用域可见；重新赋值形式使用隐藏临时变量 `___temp_err`（多处时依次 `___temp_err_2` 等）生成 `var ___temp_err error; value, ___temp_err = f()` 和 `if err := ___temp_err; err != nil { ... }`，错误变量 `err` 仅在 catch 块内可见。
-- 表达式形式 `catch <表达式> as <错误名> { ... }` 中，不绑定普通返回值；生成 `if <错误名> := <表达式>; <错误名> != nil { ... }`。错误变量仅在该 catch 块内可见，catch 之后不可见。
+- 绑定形式 `let a, b = f(); catch a as err { ... }` 或重新赋值 `a, b = f(); catch a as err { ... }` 中，`catch` 的绑定名必须与前一个语句左侧的某个变量名一致；`let` 形式把错误变量追加到短声明末尾生成 `a, b, err := f()`，错误变量在当前作用域可见；重新赋值形式使用隐藏临时变量 `___temp_err`（多处时依次 `___temp_err_2` 等）生成 `var ___temp_err error; a, b, ___temp_err = f()` 和 `if err := ___temp_err; err != nil { ... }`，错误变量 `err` 仅在 catch 块内可见。
+- 表达式形式 `catch <表达式> as <错误名> { ... }` 中，不绑定普通返回值；只要表达式返回列表的最后一项是 `error` 就可以捕获。只有一个 `error` 结果时生成 `if <错误名> := <表达式>; <错误名> != nil { ... }`；有多个结果时为普通返回值补 `_`，例如 `if _, _, <错误名> := <表达式>; <错误名> != nil { ... }`。错误变量仅在该 catch 块内可见，catch 之后不可见。
 - 只有错误非 nil 时执行 catch 块。
 - 若 catch 块正常结束，执行继续；绑定形式的值变量可能是零值或不完整值，使用前需自行判断。
 - catch 块内可以继续使用 `let` 和嵌套 `catch`。
 
 限制：
 
-- 绑定形式必须紧跟在只声明一个变量或重新赋值一个变量的语句之后，中间不能有其他语句；`catch <binding> as <error> {` 的绑定名必须与前一语句的值变量名一致。赋值形式要求左侧是单个变量名，右侧返回 `(value, error)`。
-- 表达式形式可用于只返回 `error` 的方法或函数调用，表达式不能为空；绑定形式假定右侧表达式返回 `(value, error)`，返回数量和类型由 Go 编译器检查。
+- 绑定形式必须紧跟在声明或重新赋值一个或多个变量的语句之后，中间不能有其他语句；`catch <binding> as <error> {` 的绑定名必须与前一语句左侧的某个变量名一致，右侧表达式的返回列表最后一项必须是 `error`。
+- 表达式形式可用于任何返回列表以 `error` 结尾的方法或函数调用，表达式不能为空；前面的普通返回值会被丢弃为 `_`，错误变量的类型必须是 `error`。
 - 两种形式的 catch 头都必须在一行内，`{` 不能换行。
-- 错误变量不能是 `_`，也不能与绑定变量同名；错误变量也不能使用 FGO 保留字 `let`、`catch`。
+- 错误变量不能是 `_`，也不能与前一语句左侧的任一变量同名；错误变量也不能使用 FGO 保留字 `let`、`catch`。
 - 不支持 `if`/`for`/`switch` 初始化语句中的 `let` 或赋值后接 catch。
 - 重新赋值形式不会在外层声明用户命名的错误变量；它使用隐藏临时变量 `___temp_err`、`___temp_err_2`…（按文件内顺序避开已有标识符），并通过 `if <error> := ___temp_err; <error> != nil { ... }` 让错误变量仅在 catch 块内生效。因此同一作用域可以多次使用相同错误名，也可以在外层自由声明同名变量。
 - `catch` 是上下文关键字；其他位置仍可作为普通标识符。`as` 也只在 catch 头部有特殊含义。
@@ -573,7 +600,7 @@ func notify() void {
 - 接口方法签名里的 `returns` 当前不支持。
 - 返回值全部命名时会自动补 `_ error` 或命名 error；部分命名、部分未命名会生成混合列表，FGO 预处理阶段会报错。`throws` 场景要么全部命名，要么全部写类型。
 - `void`、`throws`、`returns` 在返回值位置是上下文关键字。若要在返回值位置使用同名类型，请加括号，例如 `returns (void)`。
-- `catch` 适用于返回 `(value, error)` 的函数；只返回 error 的函数请直接使用普通 `if`。
+- `catch` 适用于返回列表以 `error` 结尾的函数或方法：绑定形式可以声明多个普通返回值，表达式形式会丢弃普通返回值；只有 `error` 结果时可以直接写 `catch <表达式> as <错误名>`。
 
 ### 5.3 返回语句规范化：自动补 error 与 `return from`
 
@@ -930,7 +957,7 @@ package main
 
 ## 9. 当前限制
 
-- `catch` 支持紧随单变量 `let` 或单变量重新赋值的绑定形式（不支持初始化语句中的 let/赋值），也支持对只返回 `error` 的表达式直接写 `catch <表达式> as <错误名> { ... }`。
+- `catch` 支持紧随一个或多个变量的 `let` 或重新赋值的绑定形式（不支持初始化语句中的 let/赋值），也支持直接写 `catch <表达式> as <错误名> { ... }`，只要表达式返回列表的最后一项是 `error`（普通返回值会丢弃为 `_`）。
 - `??` 只支持独立单行的 `let name = a ?? b` 或简单赋值 `name = a ?? b`；不支持嵌套表达式、`var` 声明和条件/参数/返回值位置。
 - 三元表达式只支持独立单行的单变量或简单选择器赋值：带显式类型的 `var` 声明（`var string a = cond ? b : c` / `var a: string = cond ? b : c`），或已声明变量赋值（`a = cond ? b : c` / `obj.field = cond ? b : c`，后者使用 `___temp_variable_pick_teritary_序号` 临时变量）；不支持 `const`、嵌套三元、索引/调用接收者等其他左值和其他表达式位置。
 - 接口方法签名中的 `returns` 暂不支持。

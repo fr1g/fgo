@@ -63,11 +63,33 @@ if err := ___temp_err; err != nil {
 
 错误变量 `err` 只在 catch 块内可见，因此外层仍可自由声明自己的 `err` 变量；隐藏临时变量按 `___temp_err`、`___temp_err_2`… 分配，不会冲突。
 
-函数只返回 `error` 时，可以直接对调用写 `catch`，不需要 `let`：
+返回值可以有多个，只要最后一个返回值是 `error`，就可以在 `let` 或赋值后接 `catch`：
+
+```fgo
+let score, name = readPair()
+catch score as pairErr {
+    panic(pairErr)
+}
+```
+
+生成：
+
+```go
+score, name, pairErr := readPair()
+if pairErr != nil {
+    panic(pairErr)
+}
+```
+
+也可以直接对调用写 `catch`，不需要 `let`；表达式返回多少个值都行，只要最后一个是 `error`，普通返回值会用 `_` 丢弃：
 
 ```fgo
 catch useFunction() as err {
     panic(err)
+}
+
+catch readPair() as pairErr {
+    panic(pairErr)
 }
 ```
 
@@ -77,14 +99,18 @@ catch useFunction() as err {
 if err := useFunction(); err != nil {
     panic(err)
 }
+
+if _, _, pairErr := readPair(); pairErr != nil {
+    panic(pairErr)
+}
 ```
 
 限制：
 
-- 绑定形式 `catch value as err { ... }` 支持紧随单变量 `let` 或单变量重新赋值；绑定名必须与前一语句的值变量一致，假定右侧返回 `(value, error)`。`let` 形式的错误变量在当前作用域可见；重新赋值形式通过隐藏临时变量 `___temp_err` 和 `if err := ___temp_err; err != nil` 生成，错误变量仅作用于 catch 块，不会占用外层 `err` 名称，也不会遮蔽外层变量。
-- 表达式形式 `catch <表达式> as <错误名> { ... }` 用于只返回 `error` 的方法/函数调用，生成 `if <错误名> := <表达式>; <错误名> != nil { ... }`；错误变量作用域限于 catch 块，表达式不能为空。
+- 绑定形式 `catch value as err { ... }` 支持紧随一个或多个变量的 `let` 或重新赋值；绑定名必须与前一语句左侧的某个变量名一致，右侧返回列表的最后一项必须是 `error`。`let` 形式把错误变量追加到左侧末尾，错误变量在当前作用域可见；重新赋值形式通过隐藏临时变量 `___temp_err` 追加到左侧末尾，并用 `if err := ___temp_err; err != nil` 生成，错误变量仅作用于 catch 块，不会占用外层 `err` 名称，也不会遮蔽外层变量。
+- 表达式形式 `catch <表达式> as <错误名> { ... }` 用于返回列表以 `error` 结尾的方法/函数调用；只有一个 `error` 结果时生成 `if <错误名> := <表达式>; <错误名> != nil { ... }`，有多个结果时为普通返回值补 `_`；错误变量作用域限于 catch 块，表达式不能为空。
 - 头必须一行。
-- 错误变量不能是 `_`，也不能与绑定变量同名。
+- 错误变量不能是 `_`，也不能与前一语句左侧的任一变量同名。
 
 ## Format.ReadLine
 

@@ -95,10 +95,14 @@ Go 在每次调用时都要显式写 `&name`。FGO 把这个取地址的动作�
 
 ```fgo
 var name: string
-let count, scanErr = Format.Scan(out name)
+let count = Format.Scan(out name)
+catch count as scanErr {
+    Format.PrintLine("读取输入失败：", scanErr)
+    return
+}
 ```
 
-`out name` 表示“把这个已有变量的地址传进去”，函数通过地址直接写回原来的 `name`。它不会复制 `name` 的内容，也不是声明新变量。上面这两行和 Go 的 `var name string`、`fmt.Scan(&name)` 对应，编译后传参就等价于 `&name`。FGO 的 `out` 只能出现在函数调用的参数位置，具体规则见[基础语法的 out 地址传参](/guide/syntax#out-地址传参)。
+`out name` 表示“把这个已有变量的地址传进去”，函数通过地址直接写回原来的 `name`。它不会复制 `name` 的内容，也不是声明新变量。这里的 `var name: string` 和 `let count = Format.Scan(out name)` 对应 Go 的 `var name string` 和 `fmt.Scan(&name)`；`count` 接住返回的项数，紧跟着的 `catch count as scanErr` 接住同一次调用的错误，写法和上一节的 `ReadLine` 一致。编译后传参等价于 `&name`。FGO 的 `out` 只能出现在函数调用的参数位置，具体规则见[基础语法的 out 地址传参](/guide/syntax#out-地址传参)。
 
 `Scan` 的原名本身已经是合法的 FGO formal 名称，内置表也显式把它登记为正式名，因此 **「纯」** 模式可以直接写 `Format.Scan`，不需要为它另建项目对照表。把 `main.fgo` 改成下面这个扩展版本就能运行。绿色是相对主线程序增加的行，红色是删掉的行；复制按钮会跳过红色行：
 

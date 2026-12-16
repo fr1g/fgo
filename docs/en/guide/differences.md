@@ -121,10 +121,32 @@ catch value as err {
 }
 ```
 
-`let` replaces `:=`, and `:=` is an error in FGO (except inside `@` raw blocks). `catch` supports a binding form directly following a `let` that declares exactly one variable or a single-variable reassignment, as well as an expression form for calls that return only `error`:
+`let` replaces `:=`, and `:=` is an error in FGO (except inside `@` raw blocks). `catch` supports a binding form directly following a `let` or reassignment with one or more variables, as well as an expression form for calls whose return list ends with `error`; the call may return multiple values as long as the last one is `error`. The binding form appends the error variable to the end of the left side:
+
+```fgo
+let score, name = readPair()
+catch score as err {
+    panic(err)
+}
+```
+
+Equivalent Go:
+
+```go
+score, name, err := readPair()
+if err != nil {
+    panic(err)
+}
+```
+
+When the call returns only `error`, `catch` can be written directly on the expression; with multiple results, earlier ordinary results are discarded as `_`:
 
 ```fgo
 catch useFunction() as err {
+    panic(err)
+}
+
+catch readPair() as err {
     panic(err)
 }
 ```

@@ -47,13 +47,39 @@ function main() {
 func TestCatchAfterReassignmentErrors(t *testing.T) {
 	cases := []string{
 		"package main\nfunction main() {\n    input = f()\n    catch other as err {\n    }\n}\n",
-		"package main\nfunction main() {\n    a, b = f()\n    catch a as err {\n    }\n}\n",
 		"package main\nfunction main() {\n    input = f()\n    catch input as input {\n    }\n}\n",
 	}
 	for _, source := range cases {
 		if _, err := Prepare("main.fgo", []byte(source)); err == nil {
 			t.Fatalf("invalid reassignment catch accepted:\n%s", source)
 		}
+	}
+}
+
+/// Agent:::TestCatchAfterReassignmentMultiValue rewrite multi-value reassignment catch
+func TestCatchAfterReassignmentMultiValue(t *testing.T) {
+	source := []byte(`package main
+
+function multi() returns (a: string, b: int) throws err {
+    return "ok", 1
+}
+
+function main() {
+    var string a
+    var int b
+    a, b = multi()
+    catch a as err {
+        Format.PrintLine(err)
+    }
+    Format.PrintLine(a, b)
+}
+`)
+	text, _ := prepareAndParseGo(t, "main.fgo", source)
+	if !strings.Contains(text, "var ___temp_err error; a, b, ___temp_err = multi()") {
+		t.Fatalf("multi-value reassignment catch did not append hidden temp:\n%s", text)
+	}
+	if !strings.Contains(text, "if err := ___temp_err; err != nil {") {
+		t.Fatalf("multi-value reassignment catch header was not rewritten:\n%s", text)
 	}
 }
 

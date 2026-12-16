@@ -285,7 +285,7 @@ function handleJoin(writer: HTTP.ResponseWriter, request: *HTTP.Request) {
 
 function websocketAccept(key: string) returns (accept: string) {
     let raw = key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
-    let sum = SHA1.Sum([]byte(raw))
+    let sum = SHA1.Sum(byte/[](raw))
     accept = Base64.StdEncoding.EncodeToString(sum[:])
     return
 }
@@ -311,15 +311,19 @@ function writeWebSocketFrame(connection: Net.Connection, opcode: int, payload: b
 }
 
 function writeWebSocketText(connection: Net.Connection, text: string) {
-    let payload = []byte(text)
+    let payload = byte/[](text)
     writeWebSocketFrame(connection, 0x1, payload)
 }
 
 function readWebSocketText(connection: Net.Connection) returns (text: string, ok: bool) {
-    for {
+    while true {
         var header: byte[2]
-        let headerCount, headerErr = IO.ReadFull(connection, header[:])
-        if headerErr != null || headerCount != 2 {
+        let headerCount = IO.ReadFull(connection, header[:])
+        catch headerCount as headerErr {
+            ok = false
+            return
+        }
+        if headerCount != 2 {
             ok = false
             return
         }
@@ -328,8 +332,12 @@ function readWebSocketText(connection: Net.Connection) returns (text: string, ok
         let length = int(header[1] & 0x7F)
         if length == 126 {
             var extended: byte[2]
-            let extendedCount, extendedErr = IO.ReadFull(connection, extended[:])
-            if extendedErr != null || extendedCount != 2 {
+            let extendedCount = IO.ReadFull(connection, extended[:])
+            catch extendedCount as extendedErr {
+                ok = false
+                return
+            }
+            if extendedCount != 2 {
                 ok = false
                 return
             }
@@ -341,15 +349,23 @@ function readWebSocketText(connection: Net.Connection) returns (text: string, ok
         }
         var mask: byte[4]
         if masked {
-            let maskCount, maskErr = IO.ReadFull(connection, mask[:])
-            if maskErr != null || maskCount != 4 {
+            let maskCount = IO.ReadFull(connection, mask[:])
+            catch maskCount as maskErr {
+                ok = false
+                return
+            }
+            if maskCount != 4 {
                 ok = false
                 return
             }
         }
         var payload: byte[2048]
-        let payloadCount, payloadErr = IO.ReadFull(connection, payload[:length])
-        if payloadErr != null || payloadCount != length {
+        let payloadCount = IO.ReadFull(connection, payload[:length])
+        catch payloadCount as payloadErr {
+            ok = false
+            return
+        }
+        if payloadCount != length {
             ok = false
             return
         }
@@ -397,8 +413,8 @@ function handleWebSocket(writer: HTTP.ResponseWriter, request: *HTTP.Request) {
         return
     }
     if using (hijacker, hijackOK = writer.(HTTP.Hijacker)) {
-        let connection, buffered, hijackErr = hijacker.Hijack()
-        if hijackErr != null {
+        let connection, buffered = hijacker.Hijack()
+        catch connection as hijackErr {
             return
         }
         _ = buffered
@@ -412,7 +428,7 @@ function handleWebSocket(writer: HTTP.ResponseWriter, request: *HTTP.Request) {
         }
         writeWebSocketText(connection, "OK " + session.Name + " joined " + roomName)
         backend.Broadcast(roomName, "[" + session.Name + "] joined")
-        for {
+        while true {
             let message, readOK = readWebSocketText(connection)
             if !readOK {
                 break

@@ -6,8 +6,8 @@ import {
 
 function main() {
     var name: string
-    let count, scanErr = Format.Scan(out name)
-    if scanErr != null {
+    let count = Format.Scan(out name)
+    catch count as scanErr {
         Format.PrintLine("读取输入失败：", scanErr)
         return
     }
