@@ -324,8 +324,8 @@ func g() returns () throws {}
 	}
 }
 
-/// Agent:::TestThrowsReturnAutoNil append nil when throws return omits error
-func TestThrowsReturnAutoNil(t *testing.T) {
+/// Agent:::TestThrowsReturnAutoError return or append the named error result
+func TestThrowsReturnAutoError(t *testing.T) {
 	source := []byte(`package main
 
 function one() returns string throws err {
@@ -348,6 +348,11 @@ function explicitNil() returns (value: int) throws err {
     return 1, null
 }
 
+function assigned() returns (value: int) throws err {
+    err = null
+    return 7
+}
+
 function namedNaked() returns (value: int) throws err {
     value = 5
     return
@@ -368,14 +373,15 @@ func native() int {
 	preparedText, _ := prepareAndParseGo(t, "main.fgo", source)
 	text := squashSpaces(preparedText)
 	for _, fragment := range []string{
-		`return "123", nil`,
-		`return 1, "one", nil`,
+		`return "123", err`,
+		`return 1, "one", ex`,
 		"return nil",
 		"return 1, err",
 		"return 1, nil",
+		"return 7, err",
 		"value = 5 return",
-		"return 2, nil",
-		"return 3, nil",
+		"return 2, inner",
+		"return 3, err",
 		"return 4",
 	} {
 		if !strings.Contains(text, fragment) {

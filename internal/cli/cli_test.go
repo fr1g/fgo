@@ -684,8 +684,8 @@ function main() {}
 	}
 }
 
-/// Agent:::TestThrowsReturnAutoNilEndToEnd compile auto nil and explicit error returns
-func TestThrowsReturnAutoNilEndToEnd(t *testing.T) {
+/// Agent:::TestThrowsReturnAutoErrorEndToEnd compile auto error and explicit error returns
+func TestThrowsReturnAutoErrorEndToEnd(t *testing.T) {
 	withTempProject(t, map[string]string{
 		"go.mod": "module example.com/returnnil\n\ngo 1.27\n",
 		"main.fgo": `package main
@@ -698,6 +698,11 @@ function get() returns (value: string) throws err {
 
 function fail() returns (value: string) throws err {
     return "fallback", Format.ErrorFormatted("boom")
+}
+
+function autoErr() returns (value: string) throws err {
+    err = Format.ErrorFormatted("auto error")
+    return "unused"
 }
 
 function check(code: string) throws err {
@@ -729,6 +734,10 @@ function main() {
     catch check("good") as checkErr {
         Format.PrintLine("unexpected:", checkErr)
     }
+    let autoValue = autoErr()
+    catch autoValue as autoFailure {
+        Format.PrintLine("auto:", autoFailure, autoValue)
+    }
     var string scanned
     scanned = read(true)
     Format.PrintLine("wild:", scanned)
@@ -741,7 +750,7 @@ function main() {
 	if code != 0 {
 		t.Fatalf("fgo run exited %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	for _, expected := range []string{"value-ok", "caught: boom fallback", "checked: bad code", "wild: ok", "read failed", "after: fallback"} {
+	for _, expected := range []string{"value-ok", "caught: boom fallback", "auto: auto error unused", "checked: bad code", "wild: ok", "read failed", "after: fallback"} {
 		if !strings.Contains(stdout, expected) {
 			t.Fatalf("unexpected output missing %q:\n%s", expected, stdout)
 		}

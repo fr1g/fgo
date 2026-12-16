@@ -32,7 +32,7 @@ import (
 //	throwable err              -> (err error)
 //
 // In functions using throws/throwable, a return statement that lists only the
-// ordinary results gets ", nil" appended for the omitted error result.
+// ordinary results appends the named error result when present, otherwise nil.
 //
 /// Agent:::rewriteReturns translate returns/throwable/void signatures
 func rewriteReturns(filename string, source []byte, mode fgoflags.Mode, warnings *[]string) ([]byte, error) {
@@ -59,12 +59,13 @@ func rewriteReturns(filename string, source []byte, mode fgoflags.Mode, warnings
 		if resultStart < len(tokens) && tokens[resultStart].tok == token.IDENT {
 			switch tokens[resultStart].lit {
 			case "returns":
-				hasFgo, hasThrows, ordinary, namedResults := fgoReturnClauseInfo(source, tokens, positions, resultStart)
+				hasFgo, hasThrows, ordinary, namedResults, errorName := fgoReturnClauseInfo(source, tokens, positions, resultStart)
 				if hasFgo {
 					info.hasFgo = true
 					info.hasThrows = hasThrows
 					info.ordinary = ordinary
 					info.namedResults = namedResults
+					info.errorName = errorName
 				}
 				end, err := rewriteReturnsClause(filename, source, tokens, positions, resultStart, &edits)
 				if err != nil {
@@ -89,6 +90,7 @@ func rewriteReturns(filename string, source []byte, mode fgoflags.Mode, warnings
 				info.hasFgo = true
 				info.hasThrows = true
 				info.namedResults = name != ""
+				info.errorName = name
 				index = end
 			case "void":
 				info.hasFgo = true
@@ -111,6 +113,7 @@ func rewriteReturns(filename string, source []byte, mode fgoflags.Mode, warnings
 					info.hasFgo = true
 					info.hasThrows = true
 					info.namedResults = name != ""
+					info.errorName = name
 					index = end
 				} else {
 					edits = append(edits, blankToken(positions, tokens[resultStart]))
@@ -169,6 +172,7 @@ type functionBodyInfo struct {
 	hasThrows    bool
 	ordinary     int
 	namedResults bool
+	errorName    string
 }
 
 /// Agent:::findFunctionBodyRange locate a function body and its closing brace
@@ -223,59 +227,59 @@ func findFunctionBodyOpen(tokens []tokenInfo, start int) int {
 }
 
 /// Agent:::fgoReturnClauseInfo inspect an FGO result clause count and throws flag
-func fgoReturnClauseInfo(source []byte, tokens []tokenInfo, positions tokenPositions, resultStart int) (bool, bool, int, bool) {
+func fgoReturnClauseInfo(source []byte, tokens []tokenInfo, positions tokenPositions, resultStart int) (bool, bool, int, bool, string) {
 	payload := resultStart + 1
 	if payload >= len(tokens) || tokens[payload].tok == token.SEMICOLON || tokens[payload].tok == token.LBRACE || tokens[payload].tok == token.EOF {
-		return true, false, 0, false
+		return true, false, 0, false, ""
 	}
 	if tokens[payload].tok == token.IDENT {
 		switch tokens[payload].lit {
 		case "throwable", "throws":
 			name, _, _ := throwableName(tokens, positions, payload)
-			return true, true, 0, name != ""
+			return true, true, 0, name != "", name
 		case "void":
 			if payload+1 < len(tokens) && tokens[payload+1].tok == token.IDENT && isThrowsKeyword(tokens[payload+1].lit) {
 				name, _, _ := throwableName(tokens, positions, payload+1)
-				return true, true, 0, name != ""
+				return true, true, 0, name != "", name
 			}
-			return true, false, 0, false
+			return true, false, 0, false, ""
 		}
 	}
 	if tokens[payload].tok == token.LPAREN {
 		closeIndex := matchDelimiter(tokens, payload, token.LPAREN, token.RPAREN)
 		if closeIndex < 0 {
-			return true, false, 0, false
+			return true, false, 0, false, ""
 		}
 		after := closeIndex + 1
 		hasThrows := after < len(tokens) && tokens[after].tok == token.IDENT && isThrowsKeyword(tokens[after].lit)
-		errorNamed := false
+		errorName := ""
 		if hasThrows {
 			name, _, _ := throwableName(tokens, positions, after)
-			errorNamed = name != ""
+			errorName = name
 		}
 		openOffset := positions.offset(tokens[payload].pos)
 		closeOffset := positions.offset(tokens[closeIndex].pos)
 		raw := string(source[openOffset+1 : closeOffset])
 		_, _, _, count, err := analyzeReturnList(raw, true)
 		if err != nil {
-			return true, hasThrows, 0, false
+			return true, hasThrows, 0, false, ""
 		}
-		return true, hasThrows, count, hasThrows && errorNamed
+		return true, hasThrows, count, hasThrows && errorName != "", errorName
 	}
 	_, throwableIndex, sawType, _, message := scanSingleReturnType(tokens, payload)
 	if message != "" {
-		return true, false, 0, false
+		return true, false, 0, false, ""
 	}
 	hasThrows := throwableIndex >= 0
-	errorNamed := false
+	errorName := ""
 	if hasThrows {
 		name, _, _ := throwableName(tokens, positions, throwableIndex)
-		errorNamed = name != ""
+		errorName = name
 	}
 	if sawType {
-		return true, hasThrows, 1, hasThrows && errorNamed
+		return true, hasThrows, 1, hasThrows && errorName != "", errorName
 	}
-	return true, hasThrows, 0, hasThrows && errorNamed
+	return true, hasThrows, 0, hasThrows && errorName != "", errorName
 }
 
 /// Agent:::rewriteImplicitReturns append naked return to named throws functions
@@ -391,12 +395,16 @@ func rewriteFgoReturnStatements(filename string, tokens []tokenInfo, positions t
 					if last <= index {
 						continue
 					}
+					appended := "nil"
+					if innermost.errorName != "" {
+						appended = innermost.errorName
+					}
 					if mode == fgoflags.ModeLearner && warnings != nil {
 						location := positions.fset.Position(current.pos)
-						*warnings = append(*warnings, fmt.Sprintf("%s:%d:%d: learner mode: Go requires every return value; FGO appends nil for the omitted error result", filename, location.Line, location.Column))
+						*warnings = append(*warnings, fmt.Sprintf("%s:%d:%d: learner mode: Go requires every return value; FGO appends %s for the omitted error result", filename, location.Line, location.Column, appended))
 					}
 					insert := positions.offset(tokens[last].pos) + tokenWidth(tokens[last])
-					edits = append(edits, Edit{Start: insert, End: insert, Replace: []byte(", nil")})
+					edits = append(edits, Edit{Start: insert, End: insert, Replace: []byte(", " + appended)})
 				case innermost.ordinary + 1:
 					// explicit error value supplied
 				default:
