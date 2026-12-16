@@ -3,7 +3,7 @@
 最小可用版本，只做基础能力：
 
 - `.fgo` 语法高亮
-- FGO 关键字补全
+- FGO 关键字补全（含 `self`、`this`、`async`、`dispatch`、`callback`、`alike` 等新语法）
 - `??` 与三元表达式高亮（`keyword.operator.*.fgo`）及基础 snippet
 - `$` 模板字符串高亮（`string.quoted.raw.template.fgo` / `variable.other.interpolation.fgo`）
 - 词法级变量名补全

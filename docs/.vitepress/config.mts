@@ -51,7 +51,6 @@ const zhThemeConfig = {
       items: [
         {
           text: '逐步教程',
-          collapsed: true,
           items: [
             { text: '教程导览', link: '/guide/tutorial/' },
             { text: '1. 第一个程序', link: '/guide/tutorial/01-hello-world' },
@@ -116,7 +115,6 @@ const enThemeConfig = {
       items: [
         {
           text: 'Step-by-step Tutorial',
-          collapsed: true,
           items: [
             { text: 'Tutorial Guide', link: '/en/guide/tutorial/' },
             { text: '1. First Program', link: '/en/guide/tutorial/01-hello-world' },

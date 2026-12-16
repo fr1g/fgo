@@ -63,7 +63,7 @@ const fgo = {
       name: 'keyword.operator.ternary.fgo',
     },
     {
-      match: '\\b(function|channel|let|catch|as|returns|throwable|throws|void|while|predict|null|from|using|is)\\b',
+      match: '\\b(function|channel|let|catch|as|returns|throwable|throws|void|while|predict|null|from|using|is|out|class|servantof|realize|commandspell|self|this|async|dispatch|callback|alike)\\b',
       name: 'keyword.control.fgo',
     },
     ...go.patterns,
@@ -75,7 +75,7 @@ VitePress：
 
 ```ts
 markdown: {
-  languages: [go, fgo],
+  languages: [go, fgo, itsmygo],
 }
 ```
 

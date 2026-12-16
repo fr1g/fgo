@@ -3,6 +3,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const {
+  FGO_KEYWORDS,
   collectSymbols,
   matchesPrefix,
   membersFor,
@@ -48,6 +49,12 @@ test('collects lexical FGO names', () => {
   assert.ok(symbols.packages.has('BufferIO'))
   assert.ok(symbols.packages.has('Buffer'))
   assert.ok(symbols.packages.has('strconv'))
+})
+
+test('includes current FGO keywords', () => {
+  for (const keyword of ['self', 'this', 'async', 'dispatch', 'callback', 'alike']) {
+    assert.ok(FGO_KEYWORDS.includes(keyword), keyword)
+  }
 })
 
 test('matches prefixes without case', () => {
