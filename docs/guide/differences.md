@@ -24,7 +24,7 @@ FGO 支持三种用户模式，通过项目根目录 `fgo.json`（JSON）切换�
 | `func f[T any]` | `function f<T: any>` |
 | `Foo[T]` | `from Foo<T>` |
 | `struct` + embedding + interface assertion | `class` / `servantof` / `realize` |
-| 手动调用嵌入字段方法 | `commandspell.Method()` |
+| 手动调用嵌入字段方法 | `base.Method()` |
 | `x.(T)` | `x is T`（布尔检查） |
 | `if v, ok := <-ch; ok` | `if using (v, ok = <-ch)` |
 | `defer func() { ... }()` | `predict { ... }` |
@@ -82,7 +82,7 @@ FGO 支持三种用户模式，通过项目根目录 `fgo.json`（JSON）切换�
 |  |  | `class` | FGO |
 |  |  | `servantof` | FGO |
 |  |  | `realize` | FGO |
-|  |  | `commandspell` | FGO |
+|  |  | `base` | FGO |
 
 ::: warning
 “所属”表示该关键字属于哪一套源码语法。Go 关键字也属于 FGO；右侧多出的部分是 FGO 新增或上下文关键字。`function`/`func`、`channel`/`chan`、`throws`/`throwable` 都落到同一套 Go 语义；文档推荐长写或 `throws`。
@@ -381,7 +381,7 @@ class Go {
 class Saber servantof Go realize Greeter {
     Rank: int
     function Greet() returns (string) {
-        return commandspell.Greet() + "!"
+        return base.Greet() + "!"
     }
 }
 ```
@@ -389,7 +389,7 @@ class Saber servantof Go realize Greeter {
 - `class` 生成 struct + 方法 + 构造函数。
 - `servantof` 生成 Go 匿名字段嵌入，不是虚继承。
 - `realize` 生成编译期接口断言。
-- `commandspell` 生成显式基类方法调用。
+- `base` 生成显式基类方法调用。
 - 当前对象关键字在 `pure` 中只接受 `this`；`wild`/`learner` 也接受 `self`，`learner` 使用 `self` 时会警告。
 ::: warning
 `servantof` 是 Go embedding，不是虚继承；没有 vtable、构造函数链和动态分派。

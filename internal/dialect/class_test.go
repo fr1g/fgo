@@ -9,7 +9,7 @@ import (
 	"github.com/fr1g/fgo/internal/fgoflags"
 )
 
-/// Agent:::TestFakeClass translate classes, constructors and commandspell
+/// Agent:::TestFakeClass translate classes, constructors and base
 func TestFakeClass(t *testing.T) {
 	source := []byte(`package main
 
@@ -31,7 +31,7 @@ class Mid servantof Go {
 class Saber servantof Mid realize Greeter {
 	Rank: int
 	function Greet() returns (string) {
-		return commandspell.Greet() + "!"
+		return base.Greet() + "!"
 	}
 }
 

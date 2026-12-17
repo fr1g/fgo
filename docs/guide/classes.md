@@ -19,7 +19,7 @@ class Saber servantof Go realize Greeter {
     Rank: int
 
     function Greet() returns (string) {
-        return commandspell.Greet() + "!"
+        return base.Greet() + "!"
     }
 }
 ```
@@ -31,7 +31,7 @@ class Saber servantof Go realize Greeter {
 | `class` | `type` + 方法 |
 | `servantof` | 匿名字段嵌入 |
 | `realize` | 编译期接口断言 |
-| `commandspell` | 显式调用基类方法 |
+| `base` | 显式调用基类方法 |
 | `this` | 当前对象；`wild`/`learner` 也接受 `self` |
 
 ## 生成结果
@@ -83,16 +83,16 @@ var _ Greeter = (*Saber)(nil)
   ```
 - 方法默认生成指针 receiver。 **「纯」** 模式生成名为 `this` 的 receiver；`wild`/`learner` 生成 `self`，并把源码里的 `this` 归一化为 `self`。上面的生成结果以 **「纯」** 模式为例。
 - 构造函数名为 `New<ClassName>`，参数是递归展开后的字段。
-- 同文件内可以递归解析基类字段和 `commandspell` 方法路径。
-- 跨文件/未知基类时，构造函数接收一个 `base Base` 参数，`commandspell` 只指向直接基类。
-- `commandspell` 只允许 `commandspell.Method(...)`，不允许字段访问。
+- 同文件内可以递归解析基类字段和 `base` 方法路径。
+- 跨文件/未知基类时，构造函数接收一个 `base Base` 参数，`base` 只指向直接基类。
+- `base` 只允许 `base.Method(...)`，不允许字段访问。
 - 方法内部用 `this` 访问当前对象。`wild` 和 `learner` 也接受 `self`；`learner` 使用 `self` 时会警告，`pure` 只在当前对象位置接受 `this`，写 `self` 会报错。模板字符串插值中的写法也遵循同一规则。
 - `class` 不支持泛型参数；需要泛型时使用 `type` 和普通函数。
 
 ## 重要限制：不是继承
 
 ::: warning
-`servantof` 生成 Go embedding，不是虚继承。基类方法内部不会虚分派到子类，`commandspell` 只是显式调用基类方法。
+`servantof` 生成 Go embedding，不是虚继承。基类方法内部不会虚分派到子类，`base` 只是显式调用基类方法。
 :::
 
 `servantof` 生成 Go embedding，不是虚继承：
@@ -100,7 +100,7 @@ var _ Greeter = (*Saber)(nil)
 - 基类方法会被提升到子类；
 - 子类覆盖方法后，基类内部调用自己的方法不会虚分派到子类；
 - 没有 vtable、构造函数链、析构函数、访问控制；
-- `commandspell` 只是显式调用嵌入基类方法。
+- `base` 只是显式调用嵌入基类方法。
 
 如果确实需要多态，使用方法接收 interface 的 Go 惯用法，而不是模拟 vtable。
 

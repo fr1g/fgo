@@ -32,7 +32,7 @@ FGO 不是新语言，而是 Go 的可读投影。下面这些原则用于判断
 - 类型只作用于紧邻名字。
 - 函数参数必须逐项写类型。
 - 命名 error 不会自动传播。
-- `commandspell` 必须显式调用基类方法。
+- `base` 必须显式调用基类方法。
 - 空值必须写 `null`。
 
 ::: warning
@@ -52,7 +52,7 @@ FGO 不是新语言，而是 Go 的可读投影。下面这些原则用于判断
 | 类 | `class` |
 | 继承/嵌入 | `servantof` |
 | 接口实现 | `realize` |
-| 父方法调用 | `commandspell` |
+| 父方法调用 | `base` |
 
 ## 5. 类型绑定到紧邻名字
 
@@ -123,7 +123,7 @@ class Saber servantof Go realize Greeter {
     Rank: int
 
     function Greet() returns (string) {
-        return commandspell.Greet() + "!"
+        return base.Greet() + "!"
     }
 }
 ```

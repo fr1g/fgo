@@ -19,7 +19,7 @@ class Saber servantof Go realize Greeter {
     Rank: int
 
     function Greet() returns (string) {
-        return commandspell.Greet() + "!"
+        return base.Greet() + "!"
     }
 }
 ```
@@ -31,7 +31,7 @@ class Saber servantof Go realize Greeter {
 | `class` | `type` + methods |
 | `servantof` | anonymous field embedding |
 | `realize` | compile-time interface assertion |
-| `commandspell` | explicit base-class method call |
+| `base` | explicit base-class method call |
 | `this` | current object; `wild`/`learner` also accept `self` |
 
 ## Generated Result
@@ -83,16 +83,16 @@ var _ Greeter = (*Saber)(nil)
   ```
 - Methods generate pointer receivers by default. **"Pure"** mode generates a receiver named `this`; `wild`/`learner` generate `self` and normalize `this` in the source to `self`. The generated result above uses **"Pure"** mode as an example.
 - The constructor is named `New<ClassName>` and takes the recursively expanded fields as parameters.
-- Base class fields and `commandspell` method paths can be resolved recursively within the same file.
-- For cross-file or unknown base classes, the constructor takes a `base Base` parameter, and `commandspell` only points to the direct base class.
-- `commandspell` only allows `commandspell.Method(...)`, not field access.
+- Base class fields and `base` method paths can be resolved recursively within the same file.
+- For cross-file or unknown base classes, the constructor takes a `base Base` parameter, and `base` only points to the direct base class.
+- `base` only allows `base.Method(...)`, not field access.
 - Inside methods, use `this` to access the current object. `wild` and `learner` also accept `self`; `learner` warns when `self` is used, and `pure` accepts `this` only in current-object positions, erroring on `self`. The same rule applies in template string interpolation.
 - `class` does not support generic parameters; use `type` and ordinary functions when generics are needed.
 
 ## Important Limitation: Not Inheritance
 
 ::: warning
-`servantof` generates Go embedding, not virtual inheritance. Base class methods are not virtually dispatched to subclasses, and `commandspell` merely calls base class methods explicitly.
+`servantof` generates Go embedding, not virtual inheritance. Base class methods are not virtually dispatched to subclasses, and `base` merely calls base class methods explicitly.
 :::
 
 `servantof` generates Go embedding, not virtual inheritance:
@@ -100,7 +100,7 @@ var _ Greeter = (*Saber)(nil)
 - Base class methods are promoted to the subclass;
 - When a subclass overrides a method, calls to its own methods inside the base class are not virtually dispatched to the subclass;
 - No vtable, constructor chain, destructors, or access control;
-- `commandspell` merely calls the embedded base class method explicitly.
+- `base` merely calls the embedded base class method explicitly.
 
 When polymorphism is truly needed, use the idiomatic Go approach of methods accepting an `interface`, not simulated vtables.
 

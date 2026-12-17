@@ -42,7 +42,7 @@
       "name": "keyword.operator.ternary.fgo"
     },
     {
-      "match": "\\b(function|channel|let|catch|as|returns|throwable|throws|void|while|predict|null|from|using|is|out|class|servantof|realize|commandspell|self|this)\\b",
+      "match": "\\b(function|channel|let|catch|as|returns|throwable|throws|void|while|predict|null|from|using|is|out|class|servantof|realize|base|self|this)\\b",
       "name": "keyword.control.fgo"
     },
     {

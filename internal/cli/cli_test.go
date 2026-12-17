@@ -1017,7 +1017,7 @@ class Go {
 class Saber servantof Go realize Greeter {
 	Rank: int
 	function Greet() returns (string) {
-		return commandspell.Greet() + "!"
+		return base.Greet() + "!"
 	}
 }
 

@@ -15,7 +15,7 @@ class Go {
 
 class Saber servantof Go realize Servant {
     function Greet() returns (string) {
-        return commandspell.Greet() + "!"
+        return base.Greet() + "!"
     }
 }
 ```
@@ -24,7 +24,7 @@ class Saber servantof Go realize Servant {
 
 - `realize` = implements（接口实现检查）
 - `servantof` = extends（Go embedding）
-- `commandspell` = super（显式调用基类方法）
+- `base` = super（显式调用基类方法）
 
 ## 推荐映射
 
@@ -51,7 +51,7 @@ var _ Servant = (*Saber)(nil)
 - `class` -> `type`
 - `servantof` -> 匿名字段嵌入
 - `realize` -> `var _ Interface = (*Class)(nil)` 编译期检查
-- `commandspell` -> 显式访问嵌入字段并调用方法
+- `base` -> 显式访问嵌入字段并调用方法
 
 ## 关键语义
 
@@ -62,7 +62,7 @@ Go embedding 是组合 + 方法提升：
 - `Saber` 会提升 `Go` 的方法；
 - `Saber` 覆盖同名方法后，`Go` 自己内部调用 `Greet` 仍然调用 `Go.Greet`，不会虚分派到 `Saber.Greet`；
 - 没有 `super` 的动态链；
-- `commandspell.Greet()` 只是 `s.Go.Greet()` 的语法糖。
+- `base.Greet()` 只是 `s.Go.Greet()` 的语法糖。
 
 这与 Java/C# 的 class 继承不同，必须在文档中明确。
 
@@ -82,12 +82,12 @@ var _ Spirit = (*Saber)(nil)
 
 它只做编译期断言，不会自动生成方法。
 
-### commandspell
+### base
 
 在方法内：
 
 ```fgo
-commandspell.Greet()
+base.Greet()
 ```
 
 生成：
@@ -111,14 +111,14 @@ s.Go.Greet()
    - 如果是“class 化的 Go”，建议统一用 `Go`。
 2. `servantof` 只允许单继承，还是允许多个嵌入？
    - 单继承更接近 class 语义；
-   - 多嵌入会带来字段/方法歧义和 `commandspell` 指向谁的问题。
+   - 多嵌入会带来字段/方法歧义和 `base` 指向谁的问题。
 3. 方法 receiver 默认用指针还是值？
    - 推荐指针，便于 `realize` 断言 `(*Saber)(nil)`。
 4. 是否生成构造函数？
    - 例如 `NewSaber` / `Saber.new`；
    - Go 没有构造函数，需要显式决定字段初始化。
 5. 字段可见性/静态成员/类方法是否支持？
-6. `commandspell` 是否只允许在方法体内，且只调用直接基类？
+6. `base` 是否只允许在方法体内，且只调用直接基类？
 7. 接口方法中是否允许默认实现？Go 接口不允许，FGO 需要拆成嵌入结构体或 helper。
 
 ## 建议的第一版
@@ -126,7 +126,7 @@ s.Go.Greet()
 - `class` 只生成 struct + 方法；
 - `servantof` 只允许一个基类，生成匿名字段；
 - `realize` 生成编译期断言；
-- `commandspell` 只支持 `commandspell.Method(...)`，生成 `receiver.Base.Method(...)`；
+- `base` 只支持 `base.Method(...)`，生成 `receiver.Base.Method(...)`；
 - 方法默认指针 receiver；
 - 不自动生成构造函数；
 - 不承诺虚分派，文档明确这是“Go 风格的假 class”；

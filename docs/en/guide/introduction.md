@@ -69,7 +69,7 @@ Guide:
 - [Getting started](/en/guide/getting-started): installation, minimal project, task scripts.
 - [Basic syntax](/en/guide/syntax): let, catch, returns, null, raw blocks.
 - [Type system](/en/guide/types): arrays/slices, var/const, destructuring, generics, interfaces.
-- [Fake class syntax](/en/guide/classes): class, servantof, realize, commandspell.
+- [Fake class syntax](/en/guide/classes): class, servantof, realize, base.
 - [Standard library mapping](/en/guide/stdlib): itsmygo and formal names.
 - [Imports and builds](/en/guide/tooling): import lists, `.gengo`, `go tool`, task scripts.
 - [Examples](/en/guide/examples): complete examples of common patterns.

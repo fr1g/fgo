@@ -86,4 +86,4 @@ function (room: *Room) Join(client: Client) returns (ok: bool) {
 
 - 需要“字段 + 若干方法 + 可选接口断言”的小型对象时，`class` 更集中；
 - 需要清晰表达底层数据结构、值语义或切片/互斥锁字段时，`type ... struct` + receiver 方法更直观；
-- `servantof` 和 `commandspell` 用于把 Go 的嵌入和显式调用嵌入字段方法写成更明确的语法，聊天室不需要继承关系，因此没有使用它们。
+- `servantof` 和 `base` 用于把 Go 的嵌入和显式调用嵌入字段方法写成更明确的语法，聊天室不需要继承关系，因此没有使用它们。

@@ -258,25 +258,25 @@ func receiverAliasAllowed(mode fgoflags.Mode, name string) bool {
 	return true
 }
 
-/// Agent:::rewriteClassMethod rewrite commandspell and receiver aliases in a method
+/// Agent:::rewriteClassMethod rewrite base and receiver aliases in a method
 func rewriteClassMethod(filename string, info *classInfo, method classMethod, receiver string, classes map[string]*classInfo, source []byte, tokens []tokenInfo, positions tokenPositions, mode fgoflags.Mode, warnings *[]string) (string, error) {
 	text := method.sourceText
 	startOffset := positions.offset(tokens[method.funcStart].pos)
 	edits := make([]Edit, 0)
 	for index := method.funcStart; index <= method.bodyClose; index++ {
-		if tokens[index].tok != token.IDENT || tokens[index].lit != "commandspell" {
+		if tokens[index].tok != token.IDENT || tokens[index].lit != "base" {
 			continue
 		}
 		if index > 0 && tokens[index-1].tok == token.PERIOD {
 			continue
 		}
 		if index+3 >= len(tokens) || tokens[index+1].tok != token.PERIOD || tokens[index+2].tok != token.IDENT || tokens[index+3].tok != token.LPAREN {
-			return "", positions.errorAt(tokens[index].pos, "commandspell only supports commandspell.Method(...)")
+			return "", positions.errorAt(tokens[index].pos, "base only supports base.Method(...)")
 		}
 		methodName := tokens[index+2].lit
 		path, ok := findBaseMethodPath(info, methodName, classes)
 		if !ok || info.base == "" {
-			return "", positions.errorAt(tokens[index].pos, "commandspell requires a base class method")
+			return "", positions.errorAt(tokens[index].pos, "base requires a base class method")
 		}
 		replacement := receiver + "." + path + "." + methodName
 		start := positions.offset(tokens[index].pos) - startOffset

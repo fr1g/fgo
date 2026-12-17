@@ -1,7 +1,7 @@
 'use strict'
 
 const FGO_KEYWORDS = [
-  'class', 'servantof', 'realize', 'commandspell', 'self', 'this', 'async', 'dispatch', 'callback', 'alike',
+  'class', 'servantof', 'realize', 'base', 'self', 'this', 'async', 'dispatch', 'callback', 'alike',
   'function', 'channel', 'let', 'catch', 'as',
   'returns', 'throws', 'throwable', 'void',
   'while', 'predict', 'null', 'from', 'using', 'is', 'out',

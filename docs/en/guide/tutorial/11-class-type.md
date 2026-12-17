@@ -86,4 +86,4 @@ The `Room` value is passed by pointer `&room` to every connection handler, so al
 
 - Use `class` for a small object with fields, a few methods, and optional interface assertions;
 - Use `type ... struct` plus receiver methods when a plain data structure with value semantics or slice/mutex fields is clearer;
-- `servantof` and `commandspell` express Go embedding and explicit calls to embedded methods; the chat room has no inheritance relationship, so it does not use them.
+- `servantof` and `base` express Go embedding and explicit calls to embedded methods; the chat room has no inheritance relationship, so it does not use them.

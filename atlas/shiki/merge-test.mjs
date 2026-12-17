@@ -3,7 +3,7 @@ import goLanguage from '../../docs/node_modules/@shikijs/langs/dist/go.mjs'
 
 const go = Array.isArray(goLanguage) ? goLanguage[0] : goLanguage
 const fgoKeywords = {
-  match: '\\b(function|channel|let|catch|as|returns|throwable|throws|void|while|predict|null|from|using|is|out|class|servantof|realize|commandspell|self|this|async|dispatch|callback|alike)\\b',
+  match: '\\b(function|channel|let|catch|as|returns|throwable|throws|void|while|predict|null|from|using|is|out|class|servantof|realize|base|self|this|async|dispatch|callback|alike)\\b',
   name: 'keyword.control.fgo',
 }
 const fgoTemplate = {

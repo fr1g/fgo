@@ -717,7 +717,7 @@ function parse(text: string, base: int) returns (value: int) throws err
 class Saber servantof Go realize Greeter {
     Rank: int
     function Greet() returns (string) {
-        return commandspell.Greet() + "!"
+        return base.Greet() + "!"
     }
 }
 ```

@@ -32,7 +32,7 @@ Aliases exist for migration and interoperability, not to encourage long-term mix
 - A type applies only to the immediately adjacent name.
 - Function parameters must each declare a type.
 - A named error does not propagate automatically.
-- `commandspell` must explicitly call the base class method.
+- `base` must explicitly call the base class method.
 - Null values must be written as `null`.
 
 ::: warning
@@ -52,7 +52,7 @@ Aliases exist for migration and interoperability, not to encourage long-term mix
 | Class | `class` |
 | Inheritance/embedding | `servantof` |
 | Interface implementation | `realize` |
-| Parent method call | `commandspell` |
+| Parent method call | `base` |
 
 ## 5. Types bind to the immediately adjacent name
 
@@ -123,7 +123,7 @@ class Saber servantof Go realize Greeter {
     Rank: int
 
     function Greet() returns (string) {
-        return commandspell.Greet() + "!"
+        return base.Greet() + "!"
     }
 }
 ```

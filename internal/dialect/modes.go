@@ -116,8 +116,15 @@ func collectLearnerWarnings(filename string, tokens []tokenInfo, positions token
 			warn(current.pos, "FGO function lowers to Go func")
 		case "channel":
 			warn(current.pos, "FGO channel lowers to Go chan")
-		case "class", "servantof", "realize", "commandspell":
+		case "class", "servantof", "realize":
 			warn(current.pos, "fake class syntax is FGO sugar; Go uses structs, embedding, interfaces and explicit method calls")
+		case "base":
+			if index+3 < len(tokens) &&
+				tokens[index+1].tok == token.PERIOD &&
+				tokens[index+2].tok == token.IDENT &&
+				tokens[index+3].tok == token.LPAREN {
+				warn(current.pos, "fake class syntax is FGO sugar; Go uses structs, embedding, interfaces and explicit method calls")
+			}
 		}
 	}
 }

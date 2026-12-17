@@ -24,7 +24,7 @@ FGO supports three user modes, switched via `fgo.json` (JSON) in the project roo
 | `func f[T any]` | `function f<T: any>` |
 | `Foo[T]` | `from Foo<T>` |
 | `struct` + embedding + interface assertion | `class` / `servantof` / `realize` |
-| Manually calling an embedded field method | `commandspell.Method()` |
+| Manually calling an embedded field method | `base.Method()` |
 | `x.(T)` | `x is T` (boolean check) |
 | `if v, ok := <-ch; ok` | `if using (v, ok = <-ch)` |
 | `defer func() { ... }()` | `predict { ... }` |
@@ -82,7 +82,7 @@ The following shows the keywords used by Go and FGO.
 |  |  | `class` | FGO |
 |  |  | `servantof` | FGO |
 |  |  | `realize` | FGO |
-|  |  | `commandspell` | FGO |
+|  |  | `base` | FGO |
 
 ::: warning
 "Belongs to" indicates which source syntax a keyword belongs to. Go keywords also belong to FGO; the extra entries on the right are FGO-specific or contextual keywords. `function`/`func`, `channel`/`chan`, and `throws`/`throwable` all map to the same Go semantics; the documentation recommends the long forms or `throws`.
@@ -381,7 +381,7 @@ class Go {
 class Saber servantof Go realize Greeter {
     Rank: int
     function Greet() returns (string) {
-        return commandspell.Greet() + "!"
+        return base.Greet() + "!"
     }
 }
 ```
@@ -389,7 +389,7 @@ class Saber servantof Go realize Greeter {
 - `class` generates a struct + methods + constructor.
 - `servantof` generates Go anonymous field embedding, not virtual inheritance.
 - `realize` generates a compile-time interface assertion.
-- `commandspell` generates an explicit base class method call.
+- `base` generates an explicit base class method call.
 - For the current object keyword, `pure` accepts only `this`; `wild`/`learner` also accept `self`, and `learner` warns when `self` is used.
 ::: warning
 `servantof` is Go embedding, not virtual inheritance; there is no vtable, constructor chaining, or dynamic dispatch.
