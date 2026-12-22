@@ -14,7 +14,7 @@ Alright. Maybe FGO really is good for nothing more than a toy. I warned you at t
 
 You can't stay unprepared to make a decision forever. You can certainly keep trying to move toward Go in Wild mode: gradually get used to Go's keywords and style, and Go's mechanisms, until one day you make up your mind:
 
-**"Fvck it. FGO is such a burden—I'm stepping into glorious evolution!"**
+**"Fvck it. FGO is really such a burden—I'm stepping into glorious evolution!"**
 
 Then congratulations.
 
@@ -22,4 +22,4 @@ Of course, as mentioned earlier, you can also keep FGO forever as your own littl
 
 ## Fvck it. FGO Is Really Such a...
 
-Alright, say no more. Just Go, and good luck.
+Alright, say no more. Just `Go`, and good luck.

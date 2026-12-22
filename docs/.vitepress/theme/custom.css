@@ -117,9 +117,23 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: min(18rem, 100%);
+  width: min(12rem, 100%);
   aspect-ratio: 1;
-  padding: 1.5rem;
+  padding: 1rem;
+}
+
+@media (min-width: 640px) {
+  .fgo-logo-card {
+    width: min(16rem, 100%);
+    padding: 1.25rem;
+  }
+}
+
+@media (min-width: 960px) {
+  .fgo-logo-card {
+    width: min(18rem, 100%);
+    padding: 1.5rem;
+  }
 }
 
 .fgo-logo-card img {
