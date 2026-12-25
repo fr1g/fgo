@@ -108,6 +108,7 @@ Build and run details:
 - `fgo test` passes its arguments directly to `go test`.
 - `--root` requires the directory to directly contain `go.mod` and does not search upward; `build` / `run` / `test` still require the current directory to be inside the project root.
 - All commands require `go` on `PATH`, including `init`, `version`, and task listing.
+- Before `build` / `run` / `test`, FGO scans `.fgo` and `.go` sources for external imports whose module path's first segment contains a dot. If `go.mod` has neither a matching `require` nor a local `replace`, it lists all missing dependencies and asks `[y/N]` whether to run `go get <path>@latest`. Answering `y` installs them and continues; answering `n` or empty non-interactive stdin aborts. The install updates `go.mod` / `go.sum`, so later runs do not prompt again. Standard library imports, packages inside the current module, and dependencies replaced to local paths are not prompted. `transpile` does not check or install dependencies.
 
 ## Generating API Docs
 

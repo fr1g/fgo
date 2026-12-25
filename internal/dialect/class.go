@@ -8,6 +8,8 @@ import (
 	"github.com/fr1g/fgo/internal/fgoflags"
 )
 
+const classConstructorPrefix = "___Constructor"
+
 // classField is one class field.
 type classField struct {
 	name string
@@ -32,6 +34,39 @@ type classInfo struct {
 	methods  []classMethod
 	start    int
 	end      int
+}
+
+/// Agent:::rewriteClassNewCalls translate new Type(...) and new Type{...} calls
+func rewriteClassNewCalls(filename string, source []byte) ([]byte, error) {
+	tokens, positions, err := scanTokens(filename, source)
+	if err != nil {
+		return nil, err
+	}
+	edits := make([]Edit, 0)
+	for index := 0; index < len(tokens); index++ {
+		if tokens[index].tok != token.IDENT || tokens[index].lit != "new" {
+			continue
+		}
+		if index > 0 && tokens[index-1].tok == token.PERIOD {
+			continue
+		}
+		if index+2 >= len(tokens) || tokens[index+1].tok != token.IDENT {
+			continue
+		}
+		next := tokens[index+2].tok
+		if next != token.LPAREN && next != token.LBRACE {
+			continue
+		}
+		start := positions.offset(tokens[index].pos)
+		stop := positions.offset(tokens[index+1].pos) + tokenWidth(tokens[index+1])
+		replacement := classConstructorPrefix + tokens[index+1].lit
+		if next == token.LBRACE {
+			replacement = "&" + tokens[index+1].lit
+		}
+		edits = append(edits, Edit{Start: start, End: stop, Replace: []byte(replacement)}) // rewrite constructor call or composite literal
+		index++
+	}
+	return applyEdits(source, edits), nil // apply all constructor call rewrites together
 }
 
 /// Agent:::rewriteClasses translate class declarations into Go structs and methods
@@ -199,6 +234,13 @@ func parseClassMethod(filename string, source []byte, tokens []tokenInfo, positi
 /// Agent:::renderClass generate Go type, methods, constructor and assertions
 func renderClass(filename string, info *classInfo, classes map[string]*classInfo, source []byte, tokens []tokenInfo, positions tokenPositions, mode fgoflags.Mode, warnings *[]string) (string, error) {
 	receiver := classReceiverName(mode)
+	classStartLine := positions.fset.Position(tokens[info.start].pos).Line
+	classEndLine := positions.fset.Position(tokens[info.end].pos).Line
+	totalLines := classEndLine - classStartLine + 1
+	if totalLines < 1 {
+		totalLines = 1
+	}
+	lines := make([]string, totalLines)
 	var out strings.Builder
 	out.WriteString("type ")
 	out.WriteString(info.name)
@@ -213,30 +255,55 @@ func renderClass(filename string, info *classInfo, classes map[string]*classInfo
 		out.WriteString(field.typ)
 		out.WriteString("; ")
 	}
-	out.WriteString("}\n")
+	out.WriteString("}")
+	lines[0] = out.String()
+	lastOccupied := 0
 	for _, method := range info.methods {
 		text, err := rewriteClassMethod(filename, info, method, receiver, classes, source, tokens, positions, mode, warnings)
 		if err != nil {
 			return "", err
 		}
 		text = "func (" + receiver + " *" + info.name + ")" + strings.TrimPrefix(text, "func")
-		out.WriteString(text)
-		out.WriteString("\n")
+		methodStartLine := positions.fset.Position(tokens[method.funcStart].pos).Line
+		relative := methodStartLine - classStartLine
+		for offset, line := range strings.Split(text, "\n") {
+			index := relative + offset
+			if index < 0 || index >= totalLines {
+				return "", fmt.Errorf("class %s method %s exceeds class line range", info.name, method.name)
+			}
+			if lines[index] == "" {
+				lines[index] = line
+			} else {
+				lines[index] += "; " + line
+			}
+			if index > lastOccupied {
+				lastOccupied = index
+			}
+		}
 	}
 	constructor, err := renderClassConstructor(info, classes)
 	if err != nil {
 		return "", err
 	}
-	out.WriteString(constructor)
-	out.WriteString("\n")
+	extras := make([]string, 0, 1+len(info.realizes))
+	extras = append(extras, constructor)
 	for _, iface := range info.realizes {
-		out.WriteString("var _ ")
-		out.WriteString(iface)
-		out.WriteString(" = (*")
-		out.WriteString(info.name)
-		out.WriteString(")(nil)\n")
+		extras = append(extras, "var _ "+iface+" = (*"+info.name+")(nil)")
 	}
-	return out.String(), nil
+	placeIndex := lastOccupied + 1
+	for len(extras) > 0 && placeIndex < totalLines {
+		lines[placeIndex] = extras[0]
+		extras = extras[1:]
+		placeIndex++
+	}
+	for _, extra := range extras {
+		if lines[totalLines-1] == "" {
+			lines[totalLines-1] = extra
+		} else {
+			lines[totalLines-1] += "; " + extra
+		}
+	}
+	return strings.Join(lines, "\n") + "\n", nil
 }
 
 /// Agent:::classReceiverName choose the generated receiver keyword for one mode
@@ -340,7 +407,7 @@ func findBaseMethodPath(info *classInfo, method string, classes map[string]*clas
 	}
 }
 
-/// Agent:::renderClassConstructor generate a NewClass constructor
+/// Agent:::renderClassConstructor generate a ___ConstructorClass constructor
 func renderClassConstructor(info *classInfo, classes map[string]*classInfo) (string, error) {
 	fields, literal, err := classConstructorFields(info, classes)
 	if err != nil {
@@ -351,7 +418,8 @@ func renderClassConstructor(info *classInfo, classes map[string]*classInfo) (str
 		params = append(params, field.name+" "+field.typ)
 	}
 	var out strings.Builder
-	out.WriteString("func New")
+	out.WriteString("func ")
+	out.WriteString(classConstructorPrefix)
 	out.WriteString(info.name)
 	out.WriteString("(")
 	out.WriteString(strings.Join(params, ", "))

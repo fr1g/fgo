@@ -234,6 +234,24 @@ function register(callback(string, int) done) {
 
 This generates `func register(done func(string, int))`. It is most commonly used in `async function` signatures, but can also be used alone as a function type.
 
+### Type Definitions
+
+`type Name from Type` defines a new type based on an existing type:
+
+```fgo
+type TickMessage from Time.Time
+```
+
+Generates:
+
+```go
+type TickMessage time.Time
+```
+
+`TickMessage` is a new type distinct from `Time.Time`: it does not inherit `Time.Time`'s methods and requires `TickMessage(value)` when constructing or assigning a value. To fully substitute `Time.Time`, use the type alias `type TickMessage = Time.Time`.
+
+Types after `from` still use FGO type syntax, such as `int/[]` or `Box<int>`. Each definition in a `type ( ... )` group can also use `from`.
+
 `from` is a reserved prefix and cannot be used as a variable name, field name, or selector.
 
 ## returns

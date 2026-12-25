@@ -1,8 +1,12 @@
 package dialect
 
 import (
+	"go/parser"
+	"go/token"
 	"strings"
 	"testing"
+
+	"github.com/fr1g/fgo/internal/fgoflags"
 )
 
 /// Agent:::TestTypeSyntax normalize new type declarations
@@ -179,5 +183,73 @@ func TestVarTypeAdjacencyRejected(t *testing.T) {
 		if _, err := Prepare("main.fgo", []byte(source)); err == nil {
 			t.Errorf("Prepare accepted invalid adjacency: %s", source)
 		}
+	}
+}
+
+/// Agent:::TestTypeFromDefinitions rewrite type definitions using from
+func TestTypeFromDefinitions(t *testing.T) {
+	source := []byte(`package main
+
+import "time"
+
+type Box<T: any> struct {
+	Value: T
+}
+
+type TickMessage from time.Time
+type Names from string/[]
+type StringBox from Box<string>
+
+type (
+	Count from int
+	Flag  from bool
+)
+`)
+	text, _ := prepareAndParseGo(t, "main.fgo", source)
+	for _, fragment := range []string{
+		"type TickMessage time.Time",
+		"type Names []string",
+		"type StringBox Box[string]",
+		"Count int",
+		"Flag  bool",
+	} {
+		if !strings.Contains(text, fragment) {
+			t.Errorf("prepared source does not contain %q:\n%s", fragment, text)
+		}
+	}
+}
+
+/// Agent:::TestTypeFromModes allow type from in pure and warn in learner
+func TestTypeFromModes(t *testing.T) {
+	source := []byte(`package main
+
+type Base struct {
+	Value: int
+}
+
+type TickMessage from Base
+
+function main() {
+	let value = TickMessage(Base{Value: 1})
+	_ = value
+}
+`)
+	pure, err := PrepareWithOptions("main.fgo", source, PrepareOptions{Mode: fgoflags.ModePure})
+	if err != nil {
+		t.Fatalf("Prepare pure: %v", err)
+	}
+	if _, err := parser.ParseFile(token.NewFileSet(), "main.fgo", pure.Source, 0); err != nil {
+		t.Fatalf("pure generated Go does not parse: %v\n%s", err, pure.Source)
+	}
+	if !strings.Contains(string(pure.Source), "type TickMessage Base") {
+		t.Fatalf("pure generated source does not contain type definition:\n%s", pure.Source)
+	}
+	learner, err := PrepareWithOptions("main.fgo", source, PrepareOptions{Mode: fgoflags.ModeLearner})
+	if err != nil {
+		t.Fatalf("Prepare learner: %v", err)
+	}
+	joined := strings.Join(learner.Warnings, "\n")
+	if !strings.Contains(joined, "from in type definitions is FGO sugar") {
+		t.Fatalf("learner warning missing type definition hint:\n%s", joined)
 	}
 }

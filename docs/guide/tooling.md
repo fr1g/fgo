@@ -108,6 +108,7 @@ fgo [--root dir] [--itsmygo dir] [--gengo dir] [-v] <command> [args]
 - `fgo test` 的参数直接传给 `go test`。
 - `--root` 要求该目录直接包含 `go.mod`，不会向上查找；`build` / `run` / `test` 仍要求当前目录位于项目根内。
 - 所有命令都要求 `go` 在 `PATH` 中，包括 `init`、`version` 和任务列表。
+- `build` / `run` / `test` 开始前会扫描项目 `.fgo` 和 `.go` 源文件中模块路径首段带点的外部导入；如果 `go.mod` 中既没有对应 `require`，也没有本地 `replace`，会列出全部缺失依赖并询问 `[y/N]` 是否执行 `go get <path>@latest`。回答 `y` 时安装后继续构建，回答 `n` 或非交互 stdin 为空时终止；安装结果写入 `go.mod` / `go.sum`，之后再次运行不会重复询问。标准库、当前模块内部导入和 `replace` 到本地的依赖不会提示。`transpile` 不检查也不安装依赖。
 
 ## 生成 API 文档
 

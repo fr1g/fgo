@@ -192,8 +192,8 @@ Box[string]{Value: "x"}
 Box[int]
 ```
 
-- `from` must be followed by a generic instantiation.
-- `from` is a reserved prefix and cannot be used as a variable name, field name, or selector; a non-generic `from Foo` is not rewritten and fails at Go compile time.
+- `from` may be followed by a generic instantiation; `type Name from Type` also declares a new type, as described in section 8.
+- `from` is a reserved prefix and cannot be used as a variable name, field name, or selector; a non-generic `from Foo` in an expression is not rewritten and fails at Go compile time.
 - Type parameters in type parameter lists and return types use `Foo<T>`.
 - Arrays still use the suffix `T[N]`; generic instantiation no longer uses `Foo[T]`.
 
@@ -264,7 +264,26 @@ Struct fields also obey "a type binds only to the adjacent name": `string First,
 
 Both the legacy `Name string` form and shared-type `string First, Second` form report errors.
 
-## 8. `returns` / `throws`
+## 8. Type Definitions
+
+FGO uses `from` to define a new type based on an existing type:
+
+```fgo
+type TickMessage from Time.Time
+```
+
+Generates:
+
+```go
+type TickMessage time.Time
+```
+
+- `type Name from Type` generates Go's `type Name Type`, which defines a new type. It is distinct from `Type`, does not inherit `Type`'s methods, and requires explicit conversion on assignment, such as `TickMessage(value)`.
+- `type Name = Type` still means a Go type alias: `Name` and `Type` are the same type.
+- Types after `from` use FGO type syntax, for example `Time.Time`, `int/[]`, or `Box<int>`.
+- Both single type definitions and `type ( ... )` groups are supported; each definition in a group writes its own `from`.
+
+## 9. `returns` / `throws`
 
 `throws` is equivalent to `throwable`; `throws` is recommended.
 
@@ -284,7 +303,7 @@ function parse(text: string) returns (value: int) throws err {
 - A named error is still just a normal Go named result; it does not automatically propagate errors from internal calls.
 - In a `throws` function, a `return` missing the error automatically fills in the named error (or `nil` when the error is unnamed); all multi-return forwarding must uniformly use `return from <expression>`.
 
-## 9. Current Limitations
+## 10. Current Limitations
 
 The following areas are not yet fully wired into the unified type syntax:
 

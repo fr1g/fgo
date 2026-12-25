@@ -324,6 +324,41 @@ case 0:
 }
 ```
 
+## Type Switch Headers
+
+Type switches can use `oftype` / `typeof` shorthand headers:
+
+```fgo
+switch oftype msg {
+case TickMessage:
+    Format.PrintLine("tick", msg)
+}
+
+switch typeof msg {
+case string:
+    Format.PrintLine("text", msg)
+}
+```
+
+Generates:
+
+```go
+switch msg := msg.(type) {
+case TickMessage:
+    Format.PrintLine("tick", msg)
+}
+
+switch msg.(type) {
+case string:
+    Format.PrintLine("text", msg)
+}
+```
+
+- `switch oftype name { ... }` generates `switch name := name.(type) { ... }`, inspecting the type and binding `name` to the concrete type in each case.
+- `switch typeof name { ... }` generates `switch name.(type) { ... }`; it only inspects the type and does not bind a new variable, so cases still use the outer `name`.
+- `oftype` / `typeof` are contextual keywords in switch headers and are recognized only after `switch`; parenthesized forms `switch (oftype name) { ... }` and `switch (typeof name) { ... }` are also accepted.
+- `name.(type)` is only valid in a type switch header; Go does not allow it as a standalone expression to return a type. Use `reflect.TypeOf` and similar APIs when a runtime type object is needed.
+
 ## dispatch
 
 Use `dispatch` at the start of a statement to start a concurrent call or code block:

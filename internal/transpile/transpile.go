@@ -186,6 +186,7 @@ func (c *Context) Transpile(filename string, source []byte, linePath string) (re
 	prepared, err := dialect.PrepareWithOptions(filename, source, dialect.PrepareOptions{
 		Resolver:          c.resolveImportName,
 		CallResults:       c.resolveCallResults,
+		CallResultTypes:   c.resolveCallResultTypes,
 		TypeMethodResults: c.resolveTypeMethodResults,
 		Mode:              mode,
 	})

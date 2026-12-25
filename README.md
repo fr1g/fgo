@@ -610,6 +610,8 @@ GOFLAGS=-race fgo run .
 
 构建摘要与 warning 输出到 stderr；`fgo -v run` 会在 stdout 额外打印 `prepared ...` 信息。
 
+`fgo build` / `fgo run` / `fgo test` 会在构建前检查项目 `.fgo`、`.go` 源文件中的外部 URL 依赖：若 `go.mod` 缺少对应 `require` 且没有本地 `replace`，会先列出全部缺失依赖并询问 `[y/N]` 是否执行 `go get <path>@latest`。安装成功后依赖写入 `go.mod` / `go.sum`，后续运行不会再次询问；`fgo transpile` 不做依赖检查。
+
 ## 原生任务脚本（不依赖 npm）
 
 `fgo.json` 可以定义任务；`fgo run <任务名>` 会从当前目录向上查找 `fgo.json`，通常放在项目根：
@@ -721,6 +723,8 @@ class Saber servantof Go realize Greeter {
     }
 }
 ```
+
+- `class` 生成 `___Constructor<ClassName>(...)` 构造函数；FGO 源码使用 `new ClassName(...)` 调用，例如 `new Saber("Artoria", 1)`；也可以用 `new Type{Field: value}` 生成 `&Type{Field: value}` 做部分字段初始化。
 
 ## itsmygo 对照表
 

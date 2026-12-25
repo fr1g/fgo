@@ -187,6 +187,39 @@ Rules:
 - The parentheses in `if (...)` and `switch (...)` are accepted directly by Go syntax and need no extra transformation.
 - `while` is a contextual keyword: at the start of a statement it is treated as a loop keyword. Variable names, concrete method names, and selector names may use `while`; do not name struct fields or interface methods `while`, since they are currently rewritten as loop keywords.
 
+Type switches support `oftype` and `typeof` header shorthand:
+
+```fgo
+switch oftype msg {
+case TickMessage:
+    Format.PrintLine("tick", msg)
+}
+
+switch typeof msg {
+case string:
+    Format.PrintLine("text", msg)
+}
+```
+
+Generates:
+
+```go
+switch msg := msg.(type) {
+case TickMessage:
+    Format.PrintLine("tick", msg)
+}
+
+switch msg.(type) {
+case string:
+    Format.PrintLine("text", msg)
+}
+```
+
+- `switch oftype name { ... }` generates `switch name := name.(type) { ... }`, binding a variable with the same name as the inspected value.
+- `switch typeof name { ... }` generates `switch name.(type) { ... }` without binding a new variable.
+- Both are recognized as contextual keywords only in switch headers; `switch (oftype name) { ... }` and `switch (typeof name) { ... }` are also accepted.
+- `name.(type)` is valid only in a Go type switch header and cannot be used as a standalone expression to return a type; use `reflect.TypeOf` when a runtime type value is needed.
+
 ### 3.5 Destructuring Declarations
 
 `let`, `var`, and `const` support top-level destructuring patterns on the left side of `=`:

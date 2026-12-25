@@ -17,7 +17,7 @@ type callResultInfo struct {
 }
 
 /// Agent:::resolveCatches pair catch placeholders with their let statements
-func resolveCatches(filename string, source []byte, catches []catchPlaceholder, resolver ImportNameResolver, callResults CallResultResolver, typeMethodResults TypeMethodResultResolver) ([]byte, error) {
+func resolveCatches(filename string, source []byte, catches []catchPlaceholder, resolver ImportNameResolver, callResults CallResultResolver, callResultTypes CallResultTypeResolver, typeMethodResults TypeMethodResultResolver) ([]byte, error) {
 	if len(catches) == 0 {
 		return source, nil
 	}
@@ -52,8 +52,8 @@ func resolveCatches(filename string, source []byte, catches []catchPlaceholder, 
 	})
 	tempCounter := 0
 
-	localFuncs, methodsByReceiver, uniqueMethods, varTypes := collectLocalCallInfo(file)
 	importAliases := importQualifierPaths(file)
+	localFuncs, methodsByReceiver, uniqueMethods, varTypes := collectLocalCallInfo(file, importAliases, resolver, callResultTypes)
 
 	processList := func(statements []ast.Stmt) {
 		if processErr != nil {
@@ -302,7 +302,7 @@ func resolveTypeMethodResults(typeExpr ast.Expr, method string, methodsByReceive
 }
 
 /// Agent:::collectLocalCallInfo collect result arities and simple variable types
-func collectLocalCallInfo(file *ast.File) (map[string]callResultInfo, map[string]map[string]callResultInfo, map[string]callResultInfo, map[string]ast.Expr) {
+func collectLocalCallInfo(file *ast.File, importAliases map[string]string, resolver ImportNameResolver, callResultTypes CallResultTypeResolver) (map[string]callResultInfo, map[string]map[string]callResultInfo, map[string]callResultInfo, map[string]ast.Expr) {
 	localFuncs := map[string]callResultInfo{}
 	methodsByReceiver := map[string]map[string]callResultInfo{}
 	uniqueMethods := map[string]callResultInfo{}
@@ -358,6 +358,10 @@ func collectLocalCallInfo(file *ast.File) (map[string]callResultInfo, map[string
 				varTypes[lhsIdent.Name] = right.Type
 			case *ast.CompositeLit:
 				varTypes[lhsIdent.Name] = right.Type
+			case *ast.CallExpr:
+				if typeExpr := callResultTypeExpr(right, importAliases, resolver, callResultTypes); typeExpr != nil {
+					varTypes[lhsIdent.Name] = typeExpr
+				}
 			case *ast.UnaryExpr:
 				if composite, ok := unwrapCatchParen(right.X).(*ast.CompositeLit); ok && right.Op == token.AND {
 					varTypes[lhsIdent.Name] = &ast.StarExpr{X: composite.Type}
@@ -367,6 +371,48 @@ func collectLocalCallInfo(file *ast.File) (map[string]callResultInfo, map[string
 		return true
 	})
 	return localFuncs, methodsByReceiver, uniqueMethods, varTypes
+}
+
+/// Agent:::callResultTypeExpr build a variable type expression from a function call
+func callResultTypeExpr(call *ast.CallExpr, importAliases map[string]string, resolver ImportNameResolver, callResultTypes CallResultTypeResolver) ast.Expr {
+	if callResultTypes == nil {
+		return nil
+	}
+	selector, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok {
+		return nil
+	}
+	root, ok := selector.X.(*ast.Ident)
+	if !ok {
+		return nil
+	}
+	importPath, ok := resolveQualifierPath(root.Name, importAliases, resolver)
+	if !ok {
+		return nil
+	}
+	typeImportPath, typeName, pointer, ok := callResultTypes(importPath, selector.Sel.Name)
+	if !ok || typeName == "" {
+		return nil
+	}
+	qualifier := ""
+	if typeImportPath == importPath {
+		qualifier = root.Name
+	} else {
+		for alias, path := range importAliases {
+			if path == typeImportPath {
+				qualifier = alias
+				break
+			}
+		}
+	}
+	if qualifier == "" {
+		return nil
+	}
+	var typeExpr ast.Expr = &ast.SelectorExpr{X: ast.NewIdent(qualifier), Sel: ast.NewIdent(typeName)}
+	if pointer {
+		typeExpr = &ast.StarExpr{X: typeExpr}
+	}
+	return typeExpr
 }
 
 /// Agent:::resultFieldInfo summarize a result field list

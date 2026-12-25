@@ -324,6 +324,41 @@ case 0:
 }
 ```
 
+## 类型 switch 头
+
+类型 switch 可以用 `oftype` / `typeof` 简写头部：
+
+```fgo
+switch oftype msg {
+case TickMessage:
+    Format.PrintLine("tick", msg)
+}
+
+switch typeof msg {
+case string:
+    Format.PrintLine("text", msg)
+}
+```
+
+生成：
+
+```go
+switch msg := msg.(type) {
+case TickMessage:
+    Format.PrintLine("tick", msg)
+}
+
+switch msg.(type) {
+case string:
+    Format.PrintLine("text", msg)
+}
+```
+
+- `switch oftype name { ... }` 生成 `switch name := name.(type) { ... }`，判断并把每个 case 的 `name` 绑定为对应具体类型。
+- `switch typeof name { ... }` 生成 `switch name.(type) { ... }`，只判断类型，不绑定新变量；case 内仍使用外层的 `name`。
+- `oftype` / `typeof` 是 `switch` 头部的上下文关键字，只在 `switch` 后识别；也接受括号写法 `switch (oftype name) { ... }` 和 `switch (typeof name) { ... }`。
+- `name.(type)` 只能出现在类型 switch 头部；Go 不允许把它当作普通表达式单独返回类型，需要运行时类型对象时应使用 `reflect.TypeOf` 等写法。
+
 ## dispatch
 
 在语句开头用 `dispatch` 启动并发调用或代码块：

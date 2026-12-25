@@ -38,14 +38,18 @@ func (this *Client) Send(message string) {
     Format.WriteLine(this.Connection, message)
 }
 
+func ___ConstructorClient(Name string, Connection Net.Connection) *Client {
+    return &Client{Name: Name, Connection: Connection}
+}
+
 var _ Messenger = (*Client)(nil)
 ```
 
 - 字段写在 class 体内，生成 struct 字段；
-- `function` 方法生成指针 receiver 方法（`this` 的类型是 `*Client`），调用时操作的是同一个对象；`NewClient(...)` 也返回 `*Client`；
+- `function` 方法生成指针 receiver 方法（`this` 的类型是 `*Client`），调用时操作的是同一个对象；`new Client(...)` 也返回 `*Client`；
 - `realize` 生成编译期接口断言，接口没有实现时 Go 编译器会报错；
 - `this` 表示当前对象（ **「纯」** 模式只接受 `this`）；
-- class 还能生成 `NewClient(...)` 构造函数；聊天室直接使用 `Client{Name: ..., Connection: ...}` 字面量，便于和已经读取到的连接配合。
+- class 还会生成 `___ConstructorClient(...)` 构造函数，FGO 源码通过 `new Client(name, connection)` 调用它；聊天室就是用 `new Client(name, connection)` 创建客户端并传入已经读取到的连接。
 
 这里的方法名保持 Go 原名：itsmygo 只映射包级成员，方法名不做 FGO 重命名，`Send` 在客户端和接口中保持同名。
 
@@ -56,11 +60,11 @@ var _ Messenger = (*Client)(nil)
 ```fgo
 type Room struct {
     Invite: string
-    Clients: Client/[]
+    Clients: (*Client)/[]
     Guard: Sync.Mutex
 }
 
-function (room: *Room) Join(client: Client) returns (ok: bool) {
+function (room: *Room) Join(client: *Client) returns (ok: bool) {
     room.Guard.Lock()
     for (let index = 0; index < len(room.Clients); index++) {
         if room.Clients[index].Name == client.Name {
@@ -74,7 +78,7 @@ function (room: *Room) Join(client: Client) returns (ok: bool) {
 }
 ```
 
-- `Clients: Client/[]` 是 `[]Client` 切片；
+- `Clients: (*Client)/[]` 是 `[]*Client` 切片，保存 `new Client(...)` 返回的客户端指针；
 - `Guard: Sync.Mutex` 保护对客户端切片的读写；
 - `function (room: *Room) ...` 声明带 receiver 的方法；
 - `Join` 检查重名，成功加入返回 `true`，重名返回 `false`；

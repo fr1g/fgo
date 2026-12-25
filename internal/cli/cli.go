@@ -25,6 +25,7 @@ var BuildTimestamp = ""
 type App struct {
 	Stdout io.Writer
 	Stderr io.Writer
+	Stdin  io.Reader
 	Cwd    string
 	Runner *gotool.Runner
 }
@@ -68,7 +69,7 @@ Global flags:
 
 /// Agent:::Run execute the command line and return an exit code
 func Run(args []string, stdout, stderr io.Writer) int {
-	app := &App{Stdout: stdout, Stderr: stderr}
+	app := &App{Stdout: stdout, Stderr: stderr, Stdin: os.Stdin}
 	cwd, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintf(stderr, "fgo: %v\n", err)

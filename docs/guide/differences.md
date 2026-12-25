@@ -386,7 +386,7 @@ class Saber servantof Go realize Greeter {
 }
 ```
 
-- `class` 生成 struct + 方法 + 构造函数。
+- `class` 生成 struct + 方法 + 构造函数；源码用 `new Type(...)`，生成 `___ConstructorType(...)`。
 - `servantof` 生成 Go 匿名字段嵌入，不是虚继承。
 - `realize` 生成编译期接口断言。
 - `base` 生成显式基类方法调用。

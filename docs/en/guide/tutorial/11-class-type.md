@@ -38,14 +38,18 @@ func (this *Client) Send(message string) {
     Format.WriteLine(this.Connection, message)
 }
 
+func ___ConstructorClient(Name string, Connection Net.Connection) *Client {
+    return &Client{Name: Name, Connection: Connection}
+}
+
 var _ Messenger = (*Client)(nil)
 ```
 
 - Fields inside the class become struct fields;
-- `function` methods become pointer-receiver methods (`this` has type `*Client`), so calls operate on the same object; `NewClient(...)` also returns `*Client`;
+- `function` methods become pointer-receiver methods (`this` has type `*Client`), so calls operate on the same object; `new Client(...)` also returns `*Client`;
 - `realize` generates a compile-time interface assertion; if the interface is not implemented, the Go compiler reports an error;
 - `this` refers to the current object (**pure** mode accepts only `this`);
-- `class` also generates a `NewClient(...)` constructor; the chat room uses the `Client{Name: ..., Connection: ...}` literal directly so it can pair the client with an already accepted connection.
+- `class` also generates a `___ConstructorClient(...)` constructor, which FGO source calls with `new Client(name, connection)`; the chat room uses `new Client(name, connection)` to create a client with the already accepted connection.
 
 Method names keep their Go names: itsmygo maps package-level members only and does not rename methods, so `Send` has the same name in the client and interface.
 
@@ -56,11 +60,11 @@ The room stores the invite code, client list, and concurrency guard. It uses an 
 ```fgo
 type Room struct {
     Invite: string
-    Clients: Client/[]
+    Clients: (*Client)/[]
     Guard: Sync.Mutex
 }
 
-function (room: *Room) Join(client: Client) returns (ok: bool) {
+function (room: *Room) Join(client: *Client) returns (ok: bool) {
     room.Guard.Lock()
     for (let index = 0; index < len(room.Clients); index++) {
         if room.Clients[index].Name == client.Name {
@@ -74,7 +78,7 @@ function (room: *Room) Join(client: Client) returns (ok: bool) {
 }
 ```
 
-- `Clients: Client/[]` is the `[]Client` slice;
+- `Clients: (*Client)/[]` is the `[]*Client` slice holding client pointers returned by `new Client(...)`;
 - `Guard: Sync.Mutex` protects reads and writes of the client slice;
 - `function (room: *Room) ...` declares a method with a receiver;
 - `Join` checks for duplicate names, returning `true` after joining and `false` for a duplicate name;

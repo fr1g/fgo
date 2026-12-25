@@ -15,6 +15,16 @@ func normalizeExpressions(filename string, source []byte) ([]byte, error) {
 	}
 	edits := make([]Edit, 0)
 	for index := 0; index < len(tokens); index++ {
+		if tokens[index].tok == token.SWITCH {
+			end, err := rewriteTypeSwitchHeader(filename, source, tokens, positions, index, &edits)
+			if err != nil {
+				return nil, err
+			}
+			if end > index {
+				index = end
+				continue
+			}
+		}
 		if tokens[index].tok == token.IF && index+2 < len(tokens) &&
 			tokens[index+1].tok == token.IDENT && tokens[index+1].lit == "using" &&
 			tokens[index+2].tok == token.LPAREN {
@@ -54,6 +64,52 @@ func normalizeExpressions(filename string, source []byte) ([]byte, error) {
 		index = end - 1
 	}
 	return applyEdits(source, edits), nil
+}
+
+/// Agent:::rewriteTypeSwitchHeader translate switch oftype/typeof headers
+func rewriteTypeSwitchHeader(filename string, source []byte, tokens []tokenInfo, positions tokenPositions, switchIndex int, edits *[]Edit) (int, error) {
+	keywordIndex := switchIndex + 1
+	parenthesized := false
+	if keywordIndex < len(tokens) && tokens[keywordIndex].tok == token.LPAREN {
+		parenthesized = true
+		keywordIndex++
+	}
+	if keywordIndex >= len(tokens) || tokens[keywordIndex].tok != token.IDENT {
+		return switchIndex, nil
+	}
+	keyword := tokens[keywordIndex].lit
+	if keyword != "oftype" && keyword != "typeof" {
+		return switchIndex, nil
+	}
+	if keywordIndex+1 >= len(tokens) || tokens[keywordIndex+1].tok != token.IDENT {
+		return switchIndex, positions.errorAt(tokens[keywordIndex].pos, keyword+" requires a variable name")
+	}
+	name := tokens[keywordIndex+1].lit
+	if name == "_" {
+		return switchIndex, positions.errorAt(tokens[keywordIndex+1].pos, keyword+" variable name must not be blank")
+	}
+	next := keywordIndex + 2
+	startToken := tokens[keywordIndex]
+	stopToken := tokens[keywordIndex+1]
+	if parenthesized {
+		if next >= len(tokens) || tokens[next].tok != token.RPAREN {
+			return switchIndex, positions.errorAt(tokens[keywordIndex].pos, keyword+" parenthesized header requires ')' after the variable name")
+		}
+		startToken = tokens[switchIndex+1]
+		stopToken = tokens[next]
+		next++
+	}
+	if next >= len(tokens) || tokens[next].tok != token.LBRACE {
+		return switchIndex, positions.errorAt(tokens[keywordIndex].pos, keyword+" must be followed by a variable name and a switch block")
+	}
+	start := positions.offset(startToken.pos)
+	stop := positions.offset(stopToken.pos) + tokenWidth(stopToken)
+	replacement := name + ".(type)"
+	if keyword == "oftype" {
+		replacement = name + " := " + replacement
+	}
+	*edits = append(*edits, Edit{Start: start, End: stop, Replace: []byte(replacement)}) // rewrite the guarded type switch header
+	return next, nil
 }
 
 /// Agent:::rewriteUsingHeader rewrite if using (v, ok = expr) / (r = recover())

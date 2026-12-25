@@ -47,12 +47,16 @@ type Prepared struct {
 type PrepareOptions struct {
 	Resolver          ImportNameResolver
 	CallResults       CallResultResolver
+	CallResultTypes   CallResultTypeResolver
 	TypeMethodResults TypeMethodResultResolver
 	Mode              fgoflags.Mode
 }
 
 // CallResultResolver resolves a package member's result list.
 type CallResultResolver func(importPath string, member string) (count int, lastIsError bool, ok bool)
+
+// CallResultTypeResolver resolves the first named result type of a package function.
+type CallResultTypeResolver func(importPath string, member string) (typeImportPath string, typeName string, pointer bool, ok bool)
 
 // TypeMethodResultResolver resolves a named type method's result list.
 type TypeMethodResultResolver func(importPath string, typeName string, method string) (count int, lastIsError bool, ok bool)
@@ -155,7 +159,11 @@ func PrepareWithOptions(filename string, source []byte, options PrepareOptions) 
 	if err != nil {
 		return nil, err
 	}
-	withSignatures, err := rewriteSignatures(filename, withGenerics)
+	withTypeFroms, err := rewriteTypeFromDefinitions(filename, withGenerics)
+	if err != nil {
+		return nil, err
+	}
+	withSignatures, err := rewriteSignatures(filename, withTypeFroms)
 	if err != nil {
 		return nil, err
 	}
@@ -199,11 +207,15 @@ func PrepareWithOptions(filename string, source []byte, options PrepareOptions) 
 	if err != nil {
 		return nil, err
 	}
-	withClasses, err := rewriteClasses(filename, withTypeExprs, mode, &warnings)
+	withNewCalls, err := rewriteClassNewCalls(filename, withTypeExprs)
 	if err != nil {
 		return nil, err
 	}
-	withoutCatch, err := resolveCatches(filename, withClasses, catches, resolver, options.CallResults, options.TypeMethodResults)
+	withClasses, err := rewriteClasses(filename, withNewCalls, mode, &warnings)
+	if err != nil {
+		return nil, err
+	}
+	withoutCatch, err := resolveCatches(filename, withClasses, catches, resolver, options.CallResults, options.CallResultTypes, options.TypeMethodResults)
 	if err != nil {
 		return nil, err
 	}

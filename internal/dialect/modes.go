@@ -102,6 +102,14 @@ func collectLearnerWarnings(filename string, tokens []tokenInfo, positions token
 			warn(current.pos, "predict is FGO sugar; Go uses defer func() { ... }() with recover")
 		case "using":
 			warn(current.pos, "using is FGO sugar; Go requires explicit init statements and comma-ok checks")
+		case "oftype":
+			if index > 0 && tokens[index-1].tok == token.SWITCH {
+				warn(current.pos, "oftype is FGO sugar; Go writes name := name.(type) in a type switch header")
+			}
+		case "typeof":
+			if index > 0 && tokens[index-1].tok == token.SWITCH {
+				warn(current.pos, "typeof is FGO sugar; Go writes name.(type) in a type switch header only")
+			}
 		case "out":
 			if index+1 < len(tokens) && tokens[index+1].tok == token.IDENT && (index == 0 || tokens[index-1].tok != token.PERIOD) {
 				warn(current.pos, "out is FGO sugar; Go passes an explicit &address argument")
@@ -111,11 +119,24 @@ func collectLearnerWarnings(filename string, tokens []tokenInfo, positions token
 		case "null":
 			warn(current.pos, "null is FGO sugar; Go uses nil, which is only valid for nilable types")
 		case "from":
-			warn(current.pos, "from is FGO sugar; Go generic instantiation uses brackets")
+			if index >= 2 && tokens[index-2].tok == token.TYPE && tokens[index-1].tok == token.IDENT {
+				warn(current.pos, "from in type definitions is FGO sugar; Go writes type Name Target")
+			} else {
+				warn(current.pos, "from is FGO sugar; Go generic instantiation uses brackets")
+			}
 		case "function":
 			warn(current.pos, "FGO function lowers to Go func")
 		case "channel":
 			warn(current.pos, "FGO channel lowers to Go chan")
+		case "new":
+			if index > 0 && tokens[index-1].tok == token.PERIOD {
+				break
+			}
+			if index+2 < len(tokens) && tokens[index+1].tok == token.IDENT && tokens[index+2].tok == token.LPAREN {
+				warn(current.pos, "new Type() is FGO class constructor sugar; Go calls the generated ___ConstructorType(...) function")
+			} else if index+2 < len(tokens) && tokens[index+1].tok == token.IDENT && tokens[index+2].tok == token.LBRACE {
+				warn(current.pos, "new Type{...} is FGO class literal sugar; Go uses &Type{...}")
+			}
 		case "class", "servantof", "realize":
 			warn(current.pos, "fake class syntax is FGO sugar; Go uses structs, embedding, interfaces and explicit method calls")
 		case "base":

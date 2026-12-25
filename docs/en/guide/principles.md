@@ -50,6 +50,7 @@ Aliases exist for migration and interoperability, not to encourage long-term mix
 | Name group sharing a type | `var (a, b): T` |
 | Destructuring assignment | `var [a, b]: T = [...]` |
 | Class | `class` |
+| Class construction | `new Type(...)` / `new Type{...}` |
 | Inheritance/embedding | `servantof` |
 | Interface implementation | `realize` |
 | Parent method call | `base` |

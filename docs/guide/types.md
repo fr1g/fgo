@@ -234,6 +234,24 @@ function register(callback(string, int) done) {
 
 生成 `func register(done func(string, int))`。它最常用于 `async function` 的签名，也可以单独作为函数类型使用。
 
+### 类型定义
+
+`type Name from Type` 用于基于已有类型定义新类型：
+
+```fgo
+type TickMessage from Time.Time
+```
+
+生成：
+
+```go
+type TickMessage time.Time
+```
+
+`TickMessage` 是新类型，和 `Time.Time` 不是同一个类型：不会继承 `Time.Time` 的方法，构造或赋值时需要写 `TickMessage(value)`；如果要完全替代 `Time.Time`，使用类型别名 `type TickMessage = Time.Time`。
+
+`from` 后的类型仍使用 FGO 类型写法，例如 `int/[]` 或 `Box<int>`。`type ( ... )` 分组中也可以逐条使用 `from`。
+
 `from` 是保留前缀，不能作为变量名、字段名或选择器。
 
 ## returns

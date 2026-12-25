@@ -187,6 +187,39 @@ for (let index = 0; index < 3; index++) {
 - `if (...)`、`switch (...)` 的括号由 Go 语法直接接受，不需要额外转换。
 - `while` 是上下文关键字：出现在语句开头时按循环关键字处理。变量名、具体方法名和选择器名可以使用 `while`；结构体字段和接口方法不要用 `while` 命名，它们当前会被当作循环关键字重写。
 
+类型 switch 支持 `oftype` 和 `typeof` 头部简写：
+
+```fgo
+switch oftype msg {
+case TickMessage:
+    Format.PrintLine("tick", msg)
+}
+
+switch typeof msg {
+case string:
+    Format.PrintLine("text", msg)
+}
+```
+
+生成：
+
+```go
+switch msg := msg.(type) {
+case TickMessage:
+    Format.PrintLine("tick", msg)
+}
+
+switch msg.(type) {
+case string:
+    Format.PrintLine("text", msg)
+}
+```
+
+- `switch oftype name { ... }` 生成 `switch name := name.(type) { ... }`，绑定名与判断对象同名。
+- `switch typeof name { ... }` 生成 `switch name.(type) { ... }`，不绑定新变量。
+- 两者只在 `switch` 头部作为上下文关键字识别，也接受 `switch (oftype name) { ... }` 与 `switch (typeof name) { ... }`。
+- `name.(type)` 在 Go 中只能用于类型 switch 头部，不能作为普通表达式单独返回类型；需要运行时类型值时应使用 `reflect.TypeOf`。
+
 ### 3.5 解构声明
 
 `let`、`var`、`const` 支持等号左侧的顶层解构模式：

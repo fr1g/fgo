@@ -125,7 +125,7 @@ func (a *App) commandInit(args []string) int {
 
 /// Agent:::commandBuild generate .gengo and run go build
 func (a *App) commandBuild(ctx context.Context, options GlobalOptions, args []string) int {
-	project, build, err := a.prepare(options)
+	project, build, err := a.prepareForBuild(ctx, options)
 	if err != nil {
 		return a.fail(err)
 	}
@@ -146,7 +146,7 @@ func (a *App) commandBuild(ctx context.Context, options GlobalOptions, args []st
 
 /// Agent:::commandTest generate .gengo and run go test
 func (a *App) commandTest(ctx context.Context, options GlobalOptions, args []string) int {
-	project, build, err := a.prepare(options)
+	project, build, err := a.prepareForBuild(ctx, options)
 	if err != nil {
 		return a.fail(err)
 	}
@@ -230,7 +230,7 @@ func (a *App) commandRun(ctx context.Context, options GlobalOptions, args []stri
 		options.Root = root
 		packageArg = "."
 	}
-	project, build, err := a.prepare(options)
+	project, build, err := a.prepareForBuild(ctx, options)
 	if err != nil {
 		return a.fail(err)
 	}
@@ -433,6 +433,23 @@ func (a *App) prepare(options GlobalOptions) (*shadow.Project, *shadow.Build, er
 	if err != nil {
 		return nil, nil, err
 	}
+	return a.prepareDiscovered(project, registry, options)
+}
+
+/// Agent:::prepareForBuild check dependencies and build the shadow tree
+func (a *App) prepareForBuild(ctx context.Context, options GlobalOptions) (*shadow.Project, *shadow.Build, error) {
+	project, registry, err := a.discoverProject(options)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := a.ensureDependencies(ctx, project, registry); err != nil {
+		return nil, nil, err
+	}
+	return a.prepareDiscovered(project, registry, options)
+}
+
+/// Agent:::prepareDiscovered load config and build the shadow tree
+func (a *App) prepareDiscovered(project *shadow.Project, registry *itsmygo.Registry, options GlobalOptions) (*shadow.Project, *shadow.Build, error) {
 	start := time.Now()
 	build, err := project.Prepare(registry)
 	if err != nil {

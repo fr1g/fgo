@@ -574,3 +574,50 @@ function main() {
 		t.Fatalf("destructuring pattern was not rewritten:\n%s", text)
 	}
 }
+
+/// Agent:::TestTypeSwitchSugar rewrite switch oftype and typeof headers
+func TestTypeSwitchSugar(t *testing.T) {
+	source := []byte(`package main
+
+type TickMessage from int
+
+function update(message: any) returns (string) {
+	switch oftype message {
+	case TickMessage:
+		return "tick"
+	case null:
+		return "nil"
+	}
+	return "other"
+}
+
+function kind(message: any) returns (string) {
+	switch (typeof message) {
+	case int:
+		return "int"
+	}
+	return "other"
+}
+`)
+	text, _ := prepareAndParseGo(t, "main.fgo", source)
+	for _, expected := range []string{
+		"switch message := message.(type) {",
+		"switch message.(type) {",
+	} {
+		if !strings.Contains(text, expected) {
+			t.Errorf("prepared source does not contain %q:\n%s", expected, text)
+		}
+	}
+	if strings.Contains(text, "oftype") || strings.Contains(text, "typeof") {
+		t.Fatalf("type switch sugar was not rewritten:\n%s", text)
+	}
+	for _, invalid := range []string{
+		"package main\nfunction main() {\n\tswitch oftype {\n\t}\n}\n",
+		"package main\nfunction main() {\n\tswitch oftype msg; msg > 0 {\n\t}\n}\n",
+		"package main\nfunction main() {\n\tswitch typeof _ {\n\t}\n}\n",
+	} {
+		if _, err := Prepare("main.fgo", []byte(invalid)); err == nil {
+			t.Errorf("Prepare accepted invalid type switch sugar: %s", invalid)
+		}
+	}
+}

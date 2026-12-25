@@ -26,11 +26,11 @@ class Client realize Messenger {
 
 type Room struct {
     Invite: string
-    Clients: Client/[]
+    Clients: (*Client)/[]
     Guard: Sync.Mutex
 }
 
-function (room: *Room) Join(client: Client) returns (ok: bool) {
+function (room: *Room) Join(client: *Client) returns (ok: bool) {
     room.Guard.Lock()
     for (let index = 0; index < len(room.Clients); index++) {
         if room.Clients[index].Name == client.Name {
@@ -45,7 +45,7 @@ function (room: *Room) Join(client: Client) returns (ok: bool) {
 
 function (room: *Room) Remove(name: string) {
     room.Guard.Lock()
-    let remaining = Client/[]{}
+    var remaining: (*Client)/[]
     for (let index = 0; index < len(room.Clients); index++) {
         if room.Clients[index].Name != name {
             remaining = append(remaining, room.Clients[index])
@@ -102,7 +102,7 @@ function handleConnection(room: *Room, connection: Net.Connection) {
         connection.Close()
         return
     }
-    let client = Client{Name: name, Connection: connection}
+    let client = new Client(name, connection)
     if !room.Join(client) {
         Format.WriteLine(connection, "ERR name already taken")
         connection.Close()
@@ -127,7 +127,7 @@ function handleConnection(room: *Room, connection: Net.Connection) {
 }
 
 function serve(port: string, invite: string) throws err {
-    let room = Room{Invite: invite, Clients: Client/[]{}, Guard: Sync.Mutex{}}
+    let room = Room{Invite: invite, Clients: null, Guard: Sync.Mutex{}}
     let listener = Net.Listen("tcp", "0.0.0.0:" + port)
     catch listener as listenErr {
         err = listenErr

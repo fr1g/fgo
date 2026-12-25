@@ -192,8 +192,8 @@ Box[string]{Value: "x"}
 Box[int]
 ```
 
-- `from` 后必须跟泛型实例化。
-- `from` 是保留前缀，不能作为变量名、字段名或选择器；非泛型的 `from Foo` 不会被改写，会在 Go 编译阶段报错。
+- `from` 后可以跟泛型实例化；`type Name from Type` 也表示新类型定义，详见第 8 节。
+- `from` 是保留前缀，不能作为变量名、字段名或选择器；表达式中非泛型的 `from Foo` 不会被改写，会在 Go 编译阶段报错。
 - 类型参数和返回值中的类型参数使用 `Foo<T>`。
 - 数组仍使用后缀 `T[N]`；泛型实例化不再使用 `Foo[T]`。
 
@@ -264,7 +264,26 @@ type Pair struct {
 
 旧 `Name string` 写法和 `string First, Second` 共享类型写法都会报错。
 
-## 8. `returns` / `throws`
+## 8. 类型定义
+
+FGO 使用 `from` 定义基于已有类型的新类型：
+
+```fgo
+type TickMessage from Time.Time
+```
+
+生成：
+
+```go
+type TickMessage time.Time
+```
+
+- `type Name from Type` 生成 Go 的 `type Name Type`，定义的是新类型；它和 `Type` 不同，不继承 `Type` 的方法，赋值时需要显式转换，例如 `TickMessage(value)`。
+- `type Name = Type` 仍然表示 Go 类型别名，`Name` 和 `Type` 是同一个类型。
+- `from` 后的类型继续使用 FGO 类型语法，例如 `Time.Time`、`int/[]`、`Box<int>`。
+- 支持单条类型定义和 `type ( ... )` 分组，分组中每条定义单独写 `from`。
+
+## 9. `returns` / `throws`
 
 `throws` 与 `throwable` 等价；推荐使用 `throws`。
 
@@ -284,7 +303,7 @@ function parse(text: string) returns (value: int) throws err {
 - 命名 error 仍是普通 Go 命名结果，不会自动透传内部调用的 error。
 - `throws` 函数中 `return` 省略 error 时会自动补命名 error（未命名 error 时补 `nil`）；所有多返回值透传统一必须使用 `return from <表达式>`。
 
-## 9. 当前限制
+## 10. 当前限制
 
 以下部分还没有完全接入统一类型语法：
 

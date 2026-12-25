@@ -29,6 +29,8 @@ class Saber servantof Go realize Greeter {
 | FGO | Go 映射 |
 |---|---|
 | `class` | `type` + 方法 |
+| `new Type(...)` | 调用生成的构造器 `___ConstructorType(...)` |
+| `new Type{...}` | 用字段字面量直接初始化对象，生成 `&Type{...}` |
 | `servantof` | 匿名字段嵌入 |
 | `realize` | 编译期接口断言 |
 | `base` | 显式调用基类方法 |
@@ -49,7 +51,7 @@ func (this *Go) Greet() string {
     return "hello " + this.Name
 }
 
-func NewGo(Name string) *Go {
+func ___ConstructorGo(Name string) *Go {
     return &Go{Name: Name}
 }
 
@@ -62,11 +64,27 @@ func (this *Saber) Greet() string {
     return this.Go.Greet() + "!"
 }
 
-func NewSaber(Name string, Rank int) *Saber {
+func ___ConstructorSaber(Name string, Rank int) *Saber {
     return &Saber{Go: Go{Name: Name}, Rank: Rank}
 }
 
 var _ Greeter = (*Saber)(nil)
+```
+
+FGO 源码通过 `new` 调用生成的构造器：
+
+```fgo
+let hero = new Go("gopher")
+let saber = new Saber("Artoria", 1)
+let partial = new Saber{Name: "Artoria"}
+```
+
+生成：
+
+```go
+hero := ___ConstructorGo("gopher")
+saber := ___ConstructorSaber("Artoria", 1)
+partial := &Saber{Name: "Artoria"}
 ```
 
 ## 规则
@@ -82,7 +100,10 @@ var _ Greeter = (*Saber)(nil)
   class Saber servantof Go realize Hero, Spirit { ... }
   ```
 - 方法默认生成指针 receiver。 **「纯」** 模式生成名为 `this` 的 receiver；`wild`/`learner` 生成 `self`，并把源码里的 `this` 归一化为 `self`。上面的生成结果以 **「纯」** 模式为例。
-- 构造函数名为 `New<ClassName>`，参数是递归展开后的字段。
+- 构造函数名为 `___Constructor<ClassName>`，返回 `*<ClassName>`，参数是递归展开后的字段。
+- FGO 源码用 `new <ClassName>(...)` 调用构造器，生成 `___Constructor<ClassName>(...)`；不再生成 `New<ClassName>` 名字。
+- `new <TypeName>{Field: value, ...}` 不调用构造器函数，而是生成 `&TypeName{Field: value, ...}` 指针复合字面量；未写的字段使用零值，适合只初始化部分字段。
+- 两种 `new` 写法都只在 `new` 后紧跟类型名并出现 `(` 或 `{` 时识别；Go 内建的 `new(T)`（`new` 后直接跟括号）保持原样。
 - 同文件内可以递归解析基类字段和 `base` 方法路径。
 - 跨文件/未知基类时，构造函数接收一个 `base Base` 参数，`base` 只指向直接基类。
 - `base` 只允许 `base.Method(...)`，不允许字段访问。

@@ -29,6 +29,8 @@ class Saber servantof Go realize Greeter {
 | FGO | Go mapping |
 |---|---|
 | `class` | `type` + methods |
+| `new Type(...)` | calls the generated `___ConstructorType(...)` |
+| `new Type{...}` | initializes a pointer composite literal, generating `&Type{...}` |
 | `servantof` | anonymous field embedding |
 | `realize` | compile-time interface assertion |
 | `base` | explicit base-class method call |
@@ -49,7 +51,7 @@ func (this *Go) Greet() string {
     return "hello " + this.Name
 }
 
-func NewGo(Name string) *Go {
+func ___ConstructorGo(Name string) *Go {
     return &Go{Name: Name}
 }
 
@@ -62,11 +64,27 @@ func (this *Saber) Greet() string {
     return this.Go.Greet() + "!"
 }
 
-func NewSaber(Name string, Rank int) *Saber {
+func ___ConstructorSaber(Name string, Rank int) *Saber {
     return &Saber{Go: Go{Name: Name}, Rank: Rank}
 }
 
 var _ Greeter = (*Saber)(nil)
+```
+
+FGO source calls the generated constructor with `new`:
+
+```fgo
+let hero = new Go("gopher")
+let saber = new Saber("Artoria", 1)
+let partial = new Saber{Name: "Artoria"}
+```
+
+Generates:
+
+```go
+hero := ___ConstructorGo("gopher")
+saber := ___ConstructorSaber("Artoria", 1)
+partial := &Saber{Name: "Artoria"}
 ```
 
 ## Rules
@@ -82,7 +100,10 @@ var _ Greeter = (*Saber)(nil)
   class Saber servantof Go realize Hero, Spirit { ... }
   ```
 - Methods generate pointer receivers by default. **"Pure"** mode generates a receiver named `this`; `wild`/`learner` generate `self` and normalize `this` in the source to `self`. The generated result above uses **"Pure"** mode as an example.
-- The constructor is named `New<ClassName>` and takes the recursively expanded fields as parameters.
+- The constructor is named `___Constructor<ClassName>`, returns `*<ClassName>`, and takes the recursively expanded fields as parameters.
+- FGO source calls the constructor with `new <ClassName>(...)`, which generates `___Constructor<ClassName>(...)`; the old `New<ClassName>` name is no longer generated.
+- `new <TypeName>{Field: value, ...}` does not call the constructor function; it generates the pointer composite literal `&TypeName{Field: value, ...}`. Omitted fields use zero values, which is useful for partial initialization.
+- Both `new` forms are recognized only when `new` is followed by a type name and `(` or `{`; Go builtin `new(T)` (with `new` followed directly by parentheses) is preserved.
 - Base class fields and `base` method paths can be resolved recursively within the same file.
 - For cross-file or unknown base classes, the constructor takes a `base Base` parameter, and `base` only points to the direct base class.
 - `base` only allows `base.Method(...)`, not field access.

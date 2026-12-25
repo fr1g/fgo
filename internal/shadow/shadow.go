@@ -28,6 +28,7 @@ type Project struct {
 	Mode       fgoflags.Mode
 	Language   fgoflags.Language
 	ModulePath string
+	Requires   []string
 	TableDir   string
 	GengoDir   string
 	Verbose    bool
@@ -55,6 +56,11 @@ type Build struct {
 type goModJSON struct {
 	Module struct {
 		Path string
+	}
+	Require []struct {
+		Path     string
+		Version  string
+		Indirect bool
 	}
 	Replace []struct {
 		Old struct {
@@ -113,11 +119,12 @@ func Discover(options Options) (*Project, error) {
 	if err != nil {
 		return nil, fmt.Errorf("find go command: %w", err)
 	}
-	modulePath, replaces, err := readGoMod(project.GoBinary, root)
+	modulePath, requires, replaces, err := readGoMod(project.GoBinary, root)
 	if err != nil {
 		return nil, err
 	}
 	project.ModulePath = modulePath
+	project.Requires = requires
 	project.Replaces = replaces
 	if project.ModulePath == "" {
 		return nil, fmt.Errorf("%s/go.mod has no module directive", root)
@@ -141,16 +148,22 @@ func findRoot(start string) (string, error) {
 }
 
 /// Agent:::readGoMod read module path and replace directives
-func readGoMod(goBinary, root string) (string, []Replace, error) {
+func readGoMod(goBinary, root string) (string, []string, []Replace, error) {
 	command := exec.Command(goBinary, "mod", "edit", "-json")
 	command.Dir = root
 	output, err := command.Output()
 	if err != nil {
-		return "", nil, fmt.Errorf("read %s/go.mod: %w", root, err)
+		return "", nil, nil, fmt.Errorf("read %s/go.mod: %w", root, err)
 	}
 	var parsed goModJSON
 	if err := json.Unmarshal(output, &parsed); err != nil {
-		return "", nil, fmt.Errorf("parse go mod edit output: %w", err)
+		return "", nil, nil, fmt.Errorf("parse go mod edit output: %w", err)
+	}
+	requires := make([]string, 0, len(parsed.Require))
+	for _, entry := range parsed.Require {
+		if entry.Path != "" {
+			requires = append(requires, entry.Path)
+		}
 	}
 	replaces := make([]Replace, 0, len(parsed.Replace))
 	for _, entry := range parsed.Replace {
@@ -166,7 +179,7 @@ func readGoMod(goBinary, root string) (string, []Replace, error) {
 		}
 		absolute, err := filepath.Abs(newPath)
 		if err != nil {
-			return "", nil, err
+			return "", nil, nil, err
 		}
 		replaces = append(replaces, Replace{
 			OldPath:    entry.Old.Path,
@@ -174,7 +187,7 @@ func readGoMod(goBinary, root string) (string, []Replace, error) {
 			NewPath:    absolute,
 		})
 	}
-	return parsed.Module.Path, replaces, nil
+	return parsed.Module.Path, requires, replaces, nil
 }
 
 /// Agent:::Prepare build a fresh .gengo shadow module

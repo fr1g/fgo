@@ -1022,7 +1022,7 @@ class Saber servantof Go realize Greeter {
 }
 
 function main() {
-	let saber = NewSaber("Artoria", 1)
+	let saber = new Saber("Artoria", 1)
 	let [first, second = 2] = [1]
 	let [head, ...tail] = [3, 4, 5]
 	Format.PrintLine(saber.Greet(), first, second, head, tail)
@@ -1035,5 +1035,101 @@ function main() {
 	}
 	if !strings.Contains(stdout, "hello Artoria! 1 2 3 [4 5]") {
 		t.Fatalf("unexpected output:\n%s", stdout)
+	}
+}
+
+/// Agent:::TestTypeFromDefinitionEndToEnd build a type definition using from
+func TestTypeFromDefinitionEndToEnd(t *testing.T) {
+	withTempProject(t, map[string]string{
+		"go.mod": "module example.com/typefrom\n\ngo 1.27\n",
+		"main.fgo": `package main
+
+import "time"
+
+type TickMessage from time.Time
+
+function main() {
+	let now = time.Now()
+	let message = TickMessage(now)
+	_ = message
+}
+`,
+	})
+	code, stdout, stderr := runCli(t, "run", ".")
+	if code != 0 {
+		t.Fatalf("fgo run exited %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+}
+
+/// Agent:::TestTypeSwitchSugarEndToEnd run oftype and typeof switches
+func TestTypeSwitchSugarEndToEnd(t *testing.T) {
+	withTempProject(t, map[string]string{
+		"go.mod": "module example.com/typeswitch\n\ngo 1.27\n",
+		"main.fgo": `package main
+
+import "fmt"
+
+type TickMessage from int
+
+function update(message: any) returns (string) {
+	switch oftype message {
+	case TickMessage:
+		_ = message
+		return "tick"
+	case string:
+		_ = message
+		return "text"
+	default:
+		_ = message
+		return "other"
+	}
+}
+
+function describe(message: any) returns (string) {
+	switch typeof message {
+	case int:
+		return "int"
+	case null:
+		return "nil"
+	default:
+		return "other"
+	}
+}
+
+function main() {
+	Format.PrintLine(update(TickMessage(2)), update("hi"), describe(3), describe(null))
+}
+`,
+	})
+	code, stdout, stderr := runCli(t, "run", ".")
+	if code != 0 {
+		t.Fatalf("fgo run exited %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	if !strings.Contains(stdout, "tick text int nil") {
+		t.Fatalf("unexpected output:\n%s", stdout)
+	}
+}
+
+/// Agent:::TestClassErrorLineMapsToSource report class compile errors at source lines
+func TestClassErrorLineMapsToSource(t *testing.T) {
+	withTempProject(t, map[string]string{
+		"go.mod": "module example.com/classline\n\ngo 1.27\n",
+		"main.fgo": `package main
+
+class Model {
+	int Value
+
+	function Bad() returns (int) {
+		return missingName
+	}
+}
+`,
+	})
+	code, stdout, stderr := runCli(t, "build", ".")
+	if code == 0 {
+		t.Fatalf("fgo build succeeded unexpectedly\nstdout:\n%s\nstderr:\n%s", stdout, stderr)
+	}
+	if !strings.Contains(stderr, "main.fgo:7:") || !strings.Contains(stderr, "undefined: missingName") {
+		t.Fatalf("compile error did not map to source line 7:\n%s", stderr)
 	}
 }

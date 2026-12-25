@@ -386,7 +386,7 @@ class Saber servantof Go realize Greeter {
 }
 ```
 
-- `class` generates a struct + methods + constructor.
+- `class` generates a struct + methods + constructor; source uses `new Type(...)`, which generates `___ConstructorType(...)`.
 - `servantof` generates Go anonymous field embedding, not virtual inheritance.
 - `realize` generates a compile-time interface assertion.
 - `base` generates an explicit base class method call.
