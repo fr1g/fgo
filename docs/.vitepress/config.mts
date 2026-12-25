@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
 import goLanguages from '@shikijs/langs/go'
 import { createFgoGrammar } from '../../atlas/fgo-grammar.mjs'
@@ -14,9 +16,51 @@ const itsmygo = {
   ],
 }
 
+const repositoryURL = 'https://github.com/fr1g/fgo'
+const repositoryRoot = fileURLToPath(new URL('../..', import.meta.url))
+
+function gitOutput(args) {
+  try {
+    return execFileSync('git', args, {
+      cwd: repositoryRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+  } catch {
+    return ''
+  }
+}
+
+function getBuildMetadata() {
+  let fullCommit = gitOutput(['rev-parse', 'HEAD'])
+  let shortCommit = fullCommit ? gitOutput(['rev-parse', '--short=7', 'HEAD']) : ''
+  let commitDate = fullCommit ? gitOutput(['show', '-s', '--format=%cs', 'HEAD']) : ''
+  const environmentCommit = (process.env.GITHUB_SHA || '').trim()
+  if (!fullCommit && environmentCommit) {
+    fullCommit = environmentCommit
+    shortCommit = environmentCommit.slice(0, 7)
+  }
+  if (!commitDate && fullCommit) {
+    commitDate = gitOutput(['show', '-s', '--format=%cs', fullCommit])
+  }
+  return { fullCommit, shortCommit, commitDate }
+}
+
+const buildMetadata = getBuildMetadata()
+const footerParts = [
+  `<a href="${repositoryURL}/blob/main/LICENSE" target="_blank" rel="noreferrer">LICENSE</a>`,
+]
+if (buildMetadata.commitDate) {
+  footerParts.push(`Updated ${buildMetadata.commitDate}`)
+}
+if (buildMetadata.shortCommit) {
+  const commitURL = `${repositoryURL}/commit/${buildMetadata.fullCommit}`
+  footerParts.push(`Built from <a href="${commitURL}" target="_blank" rel="noreferrer">${buildMetadata.shortCommit}</a>`)
+}
+
 const footer = {
   message: 'FGO: Formal GO Language, licensed under modified WTFPL',
-  copyright: '<a href="https://github.com/fr1g/fgo/blob/main/LICENSE" target="_blank" rel="noreferrer">LICENSE</a>',
+  copyright: footerParts.join(' · '),
 }
 
 const zhThemeConfig = {
