@@ -67,9 +67,9 @@ Guide:
 - [Design principles](/en/guide/principles): the criteria for FGO.
 - [Differences from Go](/en/guide/differences): an overview table; start here.
 - [Getting started](/en/guide/getting-started): installation, minimal project, task scripts.
-- [Basic syntax](/en/guide/syntax): let, catch, returns, null, raw blocks.
-- [Type system](/en/guide/types): arrays/slices, var/const, destructuring, generics, interfaces.
-- [Fake class syntax](/en/guide/classes): class, servantof, realize, base.
+- [Basic syntax](/en/guide/syntax): let, catch, returns, null, type switch (`oftype` / `typeof`), raw blocks.
+- [Type system](/en/guide/types): arrays/slices, var/const, destructuring, generics, interfaces, `type Name from Type` new type definitions.
+- [Fake class syntax](/en/guide/classes): class, servantof, realize, base, `new Type(...)` / `new Type{...}`.
 - [Standard library mapping](/en/guide/stdlib): itsmygo and formal names.
 - [Imports and builds](/en/guide/tooling): import lists, `.gengo`, `go tool`, task scripts.
 - [Examples](/en/guide/examples): complete examples of common patterns.

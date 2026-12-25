@@ -19,6 +19,9 @@ FGO supports three user modes, switched via `fgo.json` (JSON) in the project roo
 | `nil` | `null` |
 | `[N]T` | `T[N]` |
 | `[]T` | `T[]` or `T/[]` |
+| `type Name Type` | `type Name from Type` |
+| `switch v := x.(type)` | `switch oftype x` or `switch typeof x` |
+| `&Type{...}` / constructor | `new Type{...}` / `new Type(...)` |
 | `var name T` | `var T name` or `var name: T` |
 | `func f(x int)` | `function f(x: int)` or `function f(int x)` |
 | `func f[T any]` | `function f<T: any>` |
@@ -83,6 +86,13 @@ The following shows the keywords used by Go and FGO.
 |  |  | `servantof` | FGO |
 |  |  | `realize` | FGO |
 |  |  | `base` | FGO |
+|  |  | `new` | FGO (contextual) |
+|  |  | `oftype` | FGO (contextual) |
+|  |  | `typeof` | FGO (contextual) |
+|  |  | `async` | FGO (contextual) |
+|  |  | `dispatch` | FGO (contextual) |
+|  |  | `callback` | FGO (contextual) |
+|  |  | `alike` | FGO (contextual) |
 
 ::: warning
 "Belongs to" indicates which source syntax a keyword belongs to. Go keywords also belong to FGO; the extra entries on the right are FGO-specific or contextual keywords. `function`/`func`, `channel`/`chan`, and `throws`/`throwable` all map to the same Go semantics; the documentation recommends the long forms or `throws`.

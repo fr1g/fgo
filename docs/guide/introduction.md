@@ -67,9 +67,9 @@ FGO 主要改三类问题：
 - [设计原则](/guide/principles)：FGO 的判断标准。
 - [与 Go 的差异](/guide/differences)：一张总表，先看这个。
 - [快速开始](/guide/getting-started)：安装、最小项目、任务脚本。
-- [基础语法](/guide/syntax)：let、catch、returns、null、raw block。
-- [类型系统](/guide/types)：数组/切片、var/const、解构、泛型、接口。
-- [假 class 语法](/guide/classes)：class、servantof、realize、base。
+- [基础语法](/guide/syntax)：let、catch、returns、null、类型 switch（`oftype` / `typeof`）、raw block。
+- [类型系统](/guide/types)：数组/切片、var/const、解构、泛型、接口、`type Name from Type` 新类型定义。
+- [假 class 语法](/guide/classes)：class、servantof、realize、base、`new Type(...)` / `new Type{...}`。
 - [标准库映射](/guide/stdlib)：itsmygo 和正式名称。
 - [导入与构建](/guide/tooling)：import 列表、`.gengo`、`go tool`、任务脚本。
 - [示例](/guide/examples)：常见写法的完整示例。

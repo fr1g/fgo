@@ -25,6 +25,7 @@ FGO is still converging. Below, syntax limitations, build limitations, and capab
 - `is` only supports simple names, qualified names, pointers, and suffix array/slice types; map, func, chan, struct, and generic type assertions report an error.
 - Classes do not support generic parameters; `servantof` allows only one base class.
 - `from` is a reserved prefix and cannot be used as a variable name, field name, or selector.
+- `new`, `oftype`, and `typeof` are contextual keywords: `new` is recognized only in `new Type(...)` / `new Type{...}`, and `oftype` / `typeof` only in switch headers; elsewhere they remain ordinary identifiers.
 - `while` is a contextual keyword; do not name struct fields or interface methods `while`, as they are currently rewritten as the loop keyword.
 - Mixing type-first and colon styles within the same parameter/result list does not report an error, but the result list may be reinterpreted by Go as named results; using only one style per list is recommended.
 
@@ -52,11 +53,14 @@ FGO is still converging. Below, syntax limitations, build limitations, and capab
 - Struct fields
 - Per-item function parameter/result types
 - Generic definitions `<...>` and `from Foo<T>`
+- `type Name from Type` new type definitions
 - Nested generic parentheses
 - Mixed import lists and native `@"path"` / `"path"`
 - Statement-level `??` (standalone single-line `let` / simple assignment only)
 - Statement-level ternary expressions with explicit types (standalone single-line `var` declaration initializers, or assignments to declared variables/`obj.field` simple selectors)
-- Fake classes
+- Fake classes, plus `new Type(...)` / `new Type{...}` class construction and `___Constructor<ClassName>`
+- Type switch headers `switch oftype` / `switch typeof` (including parenthesized forms)
+- Missing external dependency checks with interactive installation before build/run/test
 - Grouped `var` / `const`, multiline single declarations
 - Array-length constants and `from Foo<T>`
 - Project custom itsmygo tables (standard library or custom packages)
@@ -68,7 +72,7 @@ FGO is still converging. Below, syntax limitations, build limitations, and capab
 - When `throws` uses a named error, a missing `return` at the end of the function body gets a bare `return` automatically appended at translation time; an existing trailing `return` is not duplicated, and unnamed errors do not get one automatically.
 - All multi-return pass-throughs must uniformly be written as `return from <expression>`; a plain `return` only handles ordinary return values or explicit error returns.
 - With two variables, `using` uses the second variable as the condition; with one variable, it generates `!= nil`.
-- `catch` supports the binding form immediately after a `let` or reassignment with one or more variables, as well as writing `catch <expression> as <errorName> { ... }` directly as long as the last result in the expression's return list is `error` (ordinary results are discarded as `_`).
+- `catch` supports the binding form immediately after a `let` or reassignment with one or more variables, as well as writing `catch <expression> as <errorName> { ... }` directly as long as the last result in the expression's return list is `error` (ordinary results are discarded as `_`). Result-list inference covers local functions, type methods, and imported package functions and named-type methods (including third-party packages without itsmygo tables).
 - `??` only supports `let name = a ?? b` and simple assignment `name = a ?? b`, and requires the left-hand side to be a nullable type; it cannot be used in `var`/`const` declarations, function parameters, `return`, or nested expressions. `const` is not supported even with an explicit type.
 - Ternary expressions only support standalone single-line single-variable/simple-selector assignments: a `var` declaration with an explicit type (`var string a = cond ? b : c` / `var a: string = cond ? b : c`), an assignment to a declared variable (`a = cond ? b : c`), or `obj.field = cond ? b : c` (through a `___temp_variable_pick_teritary_N` temporary variable); only the matched branch is evaluated, and `const`, index/call receiver lvalues, and nested ternaries are not supported.
 - `const` (even with an explicit type) cannot use `??` or ternary expressions: Go constants cannot be nullable types and cannot be assigned in `if/else`, while `??`/ternary lower to statements in FGO; use `var`/`let` variables when you need these behaviors.

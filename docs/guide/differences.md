@@ -19,6 +19,9 @@ FGO 支持三种用户模式，通过项目根目录 `fgo.json`（JSON）切换�
 | `nil` | `null` |
 | `[N]T` | `T[N]` |
 | `[]T` | `T[]` 或 `T/[]` |
+| `type Name Type` | `type Name from Type` |
+| `switch v := x.(type)` | `switch oftype x` 或 `switch typeof x` |
+| `&Type{...}` / 构造函数 | `new Type{...}` / `new Type(...)` |
 | `var name T` | `var T name` 或 `var name: T` |
 | `func f(x int)` | `function f(x: int)` 或 `function f(int x)` |
 | `func f[T any]` | `function f<T: any>` |
@@ -83,13 +86,20 @@ FGO 支持三种用户模式，通过项目根目录 `fgo.json`（JSON）切换�
 |  |  | `servantof` | FGO |
 |  |  | `realize` | FGO |
 |  |  | `base` | FGO |
+|  |  | `new` | FGO（上下文） |
+|  |  | `oftype` | FGO（上下文） |
+|  |  | `typeof` | FGO（上下文） |
+|  |  | `async` | FGO（上下文） |
+|  |  | `dispatch` | FGO（上下文） |
+|  |  | `callback` | FGO（上下文） |
+|  |  | `alike` | FGO（上下文） |
 
 ::: warning
 “所属”表示该关键字属于哪一套源码语法。Go 关键字也属于 FGO；右侧多出的部分是 FGO 新增或上下文关键字。`function`/`func`、`channel`/`chan`、`throws`/`throwable` 都落到同一套 Go 语义；文档推荐长写或 `throws`。
 :::
 
 ::: warning
-`nil` 不是 Go 关键字，而是预声明标识符，所以没有放进上面的关键字表；FGO 明确禁止它，统一改用 `null`。
+`nil` 不是 Go 关键字，而是预声明标识符，所以没有放进上面的关键字表；FGO 明确禁止它，统一改用 `null`。`new` 也是 Go 的预声明内建标识符，FGO 在 `new Type(...)` / `new Type{...}` 中把它作为上下文构造语法处理。
 :::
 
 ```fgo

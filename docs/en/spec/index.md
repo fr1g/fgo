@@ -936,6 +936,8 @@ Therefore:
 6. Write the `.fgo_shadow` marker and replace the old `.gengo`.
 7. Run `go build` / `go test` in the corresponding directory of the `.gengo` mirror; `fgo run` first builds to a temporary binary and then runs it in the user's invocation directory.
 
+Before running the build above, `fgo build` / `fgo run` / `fgo test` also scan `.fgo` / `.go` sources for external imports whose module path first segment contains a dot. If such a dependency has neither a matching `require` nor a local `replace`, FGO lists the missing dependencies and asks `[y/N]` whether to run `go get <path>@latest`; the install updates the project `go.mod` / `go.sum`, so later runs do not prompt again. `fgo transpile` does not check dependencies.
+
 Generated Go files do not go through gofmt, to avoid changing raw block content. Wrapper files do go through gofmt.
 
 ### 7.1 Why `.gengo` Is Used

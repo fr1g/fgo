@@ -936,6 +936,8 @@ import (
 6. 写入 `.fgo_shadow` 标记，替换旧 `.gengo`。
 7. 在 `.gengo` 镜像的调用目录中执行 `go build` / `go test`；`fgo run` 先 build 到临时二进制，再在用户调用目录执行。
 
+`fgo build` / `fgo run` / `fgo test` 在执行上述构建前，还会扫描项目 `.fgo` / `.go` 源文件中的外部导入：若某个模块路径首段带点的依赖既没有对应 `require`，也没有本地 `replace`，会列出缺失依赖并询问 `[y/N]` 是否执行 `go get <path>@latest`；安装结果写回项目 `go.mod` / `go.sum`，后续运行不再提示。`fgo transpile` 不执行依赖检查。
+
 生成的 Go 文件不经过 gofmt，以免改变原样块内容。wrapper 文件会 gofmt。
 
 ### 7.1 用 `.gengo` 的原因
