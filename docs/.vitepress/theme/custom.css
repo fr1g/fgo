@@ -18,6 +18,8 @@
   --color-mist-900: oklch(21.8% 0.008 223.9);
   --color-mist-950: oklch(14.8% 0.004 228.8);
 
+  --color-neutral-400: oklch(70.8% 0 0);
+
   --color-emerald-50: oklch(97.9% 0.021 166.113);
   --color-emerald-100: oklch(95% 0.052 163.051);
   --color-emerald-200: oklch(90.5% 0.093 164.15);
@@ -156,4 +158,28 @@
   font-size: 14px;
   line-height: 1.5;
   text-align: center;
+}
+
+
+/* 全站窄滚动条：neutral-400 滑块，透明轨道和背景 */
+* {
+  scrollbar-width: thin !important;
+  scrollbar-color: var(--color-neutral-400) transparent !important;
+}
+
+*::-webkit-scrollbar {
+  width: 6px !important;
+  height: 6px !important;
+  background: transparent !important;
+}
+
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent !important;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--color-neutral-400) !important;
+  border: none !important;
+  border-radius: 9999px !important;
 }
